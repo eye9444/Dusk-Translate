@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import sharp from 'sharp';
 import {epubPreviewCover,readerPreviewHtml,composeReaderCover} from '../server/reader-preview.js';
 import {createReaderHandler} from '../api/reader.js';
+import {createReaderIllustrations} from '../server/reader-edition.js';
 
 const token='12345678-1234-1234-1234-123456789abc';
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jB9kAAAAASUVORK5CYII=','base64');
@@ -71,4 +72,40 @@ test('cover failures do not block reading; access errors fail closed',async()=>{
   const page=await request(handler,{share:token});assert.equal(page.code,200);assert.ok(!page.body.includes('og:image'));
   const denied=createReaderHandler({resolve:async()=>{throw Error('unavailable');},template:async()=>template});
   assert.equal((await request(denied,{share:token,cover:'1'})).code,503);
+});
+
+test('serves only sanitized raster illustrations from selected translated chapters',async()=>{
+  const zip=new JSZip();
+  const image=await sharp({create:{width:20,height:30,channels:3,background:'#ffffff'}}).png().toBuffer();
+  zip.file('META-INF/container.xml','<container><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>');
+  const spine=['front','one','plate','two','private-plate'];
+  zip.file('OPS/book.opf',`<package><manifest>${spine.map(id=>`<item id="${id}" href="${id}.xhtml"/>`).join('')}</manifest><spine>${spine.map(id=>`<itemref idref="${id}"/>`).join('')}</spine></package>`);
+  zip.file('OPS/one.xhtml','<html xmlns="http://www.w3.org/1999/xhtml"><body><p>PRIVATE_SOURCE_TEXT</p><img src="one.png"/><img src="external.svg"/><img src="https://example.com/remote.png"/><img src="fake.png"/></body></html>');
+  zip.file('OPS/two.xhtml','<html><body><img src="excluded.png"/></body></html>');
+  zip.file('OPS/plate.xhtml','<html><body><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><image xlink:href="one.png"/></svg></body></html>');
+  zip.file('OPS/private-plate.xhtml','<html><body><img src="excluded.png"/></body></html>');
+  zip.file('OPS/front.xhtml','<html><body><img src="one.png"/></body></html>');
+  zip.file('OPS/one.png',image);
+  zip.file('OPS/excluded.png',image);
+  zip.file('OPS/fake.png','PRIVATE_NOT_AN_IMAGE');
+  const source=await zip.generateAsync({type:'nodebuffer'});
+  const project={id:'book',file_name:'book.epub',file_path:'private/source',revision:1,chapters:[{id:'one',path:'OPS/one.xhtml'}],blocked_paths:['OPS/two.xhtml']};
+  let active=true,coverCalls=0,downloads=0;
+  const illustrations=createReaderIllustrations(async()=>{downloads++;return source;});
+  const handler=createReaderHandler({resolve:async()=>active?project:null,cover:async()=>{coverCalls++;},illustrations});
+  const manifest=await request(handler,{share:token,media:'manifest'});
+  assert.deepEqual(JSON.parse(manifest.body),[{id:'one',count:4,before:1}]);
+  const asset=await request(handler,{share:token,media:'image',chapter:'one',index:'0'});
+  assert.equal(asset.code,200);
+  assert.equal(asset.headers['Content-Type'],'image/webp');
+  assert.equal(asset.headers['Cache-Control'],'no-store');
+  assert.equal((await sharp(asset.body).metadata()).format,'webp');
+  assert.equal((await request(handler,{share:token,media:'image',chapter:'one',index:'3'})).code,200);
+  for(const [chapter,index] of [['one','2'],['one','4'],['two','0'],['OPS/one.png','0']]){
+    assert.equal((await request(handler,{share:token,media:'image',chapter,index})).code,404);
+  }
+  active=false;
+  assert.equal((await request(handler,{share:token,media:'image',chapter:'one',index:'0'})).code,404);
+  assert.equal(coverCalls,0);
+  assert.equal(downloads,1);
 });

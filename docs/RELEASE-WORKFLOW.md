@@ -57,6 +57,18 @@ This hosted staging workflow forces browser-local mode and has no database seedi
 3. The lead coordinates the approved merge to `master`. Vercel's Git integration deploys the application from that merge. Merging does not apply SQL, dispatch the custom workflow, or create a GitHub release.
 4. The lead verifies the exact deployed commit and live behaviour, then coordinates any version tag/release with Eye. A passing local build is not a deployment.
 
+### Public reader source privacy cutover
+
+Coordinate these steps in one release window:
+
+1. Apply `202612090001_reader_share_source.sql` to install the server-only media lookup.
+2. Deploy the new reader and verify a signed-out test share displays its translation and an illustration. The old source access policy remains in place during this step.
+3. Apply `202612090002_private_public_reader_source.sql` to remove share-token access to original EPUB storage and strip source metadata and text from the public snapshot. Existing links do not need to be recreated.
+4. Verify that the same link still reads and shows its cover, that excluded chapters are absent, and that a share recipient cannot access the source file.
+
+After step 3, do not roll back to a client that expects to download the original.
+Roll forward without restoring the source-download policy.
+
 ### Optional manual production workflow
 
 `.github/workflows/release.yml` has only `workflow_dispatch`. When separately authorised and configured, it verifies the selected commit, applies migrations, builds/deploys an unaliased candidate, smoke-tests, promotes, and checks the public site before its tag/release steps. Do not dispatch it for ordinary UI updates. Its migration credentials, environment protection and ledger must be reviewed separately; do not treat this description as permission to run it.
