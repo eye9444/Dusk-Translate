@@ -5,7 +5,7 @@ import {getSupabaseAdmin} from './supabase.js';
 
 export const validReaderToken=token=>typeof token==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(token);
 const elements=(doc,name)=>Array.from(doc.getElementsByTagNameNS('*',name));
-export const resolvePath=(base,href)=>{
+const resolvePath=(base,href)=>{
   if(!href||/^[a-z][a-z0-9+.-]*:|^\/\/|\\/i.test(href))return null;
   const url=new URL(href,new URL(base,'https://epub.invalid/'));
   return url.origin==='https://epub.invalid'?decodeURIComponent(url.pathname.slice(1)):null;
@@ -49,7 +49,8 @@ export async function epubPreviewCover(bytes){
 // Revalidate the share token on every request, including cache hits.
 export async function resolveReaderPreview(token){
   const admin=getSupabaseAdmin();
-  const {data,error}=await admin.rpc('reader_share_source',{reader_token:token}).maybeSingle();
+  const {data,error}=await admin.rpc('open_public_reader_link',{reader_token:token})
+    .select('project_id,title,file_name,file_path').maybeSingle();
   if(error)throw error;return data?{...data,id:data.project_id}:null;
 }
 const covers=new Map();let cacheBytes=0;
@@ -66,11 +67,6 @@ export async function loadReaderCover(project){
   const key=project.id+':'+project.file_path,cached=covers.get(key);
   if(cached&&cached.expires>Date.now())return cached.cover;
   if(cached){cacheBytes-=cached.cover?.bytes.length||0;covers.delete(key);}
-  const cover=await composeReaderCover(await epubPreviewCover(await downloadReaderSource(project)));
-  while(covers.size&&(cacheBytes+(cover?.bytes.length||0)>16*1024*1024||covers.size>=32)){const [old,value]=covers.entries().next().value;cacheBytes-=value.cover?.bytes.length||0;covers.delete(old);}
-  covers.set(key,{cover,expires:Date.now()+600000});cacheBytes+=cover?.bytes.length||0;return cover;
-}
-export async function downloadReaderSource(project){
   const admin=getSupabaseAdmin();
   const {data,error}=await admin.storage.from('books').createSignedUrl(project.file_path,60);
   if(error)throw error;
@@ -78,7 +74,9 @@ export async function downloadReaderSource(project){
   if(!response.ok)throw new Error('Cover source unavailable');
   const chunks=[];let length=0;
   for await(const chunk of response.body){length+=chunk.length;if(length>50*1024*1024)throw new Error('EPUB too large');chunks.push(chunk);}
-  return Buffer.concat(chunks);
+  const cover=await composeReaderCover(await epubPreviewCover(Buffer.concat(chunks)));
+  while(covers.size&&(cacheBytes+(cover?.bytes.length||0)>16*1024*1024||covers.size>=32)){const [old,value]=covers.entries().next().value;cacheBytes-=value.cover?.bytes.length||0;covers.delete(old);}
+  covers.set(key,{cover,expires:Date.now()+600000});cacheBytes+=cover?.bytes.length||0;return cover;
 }
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function readerPreviewHtml(template,{token,project,cover}){

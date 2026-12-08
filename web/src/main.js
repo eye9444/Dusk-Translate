@@ -1247,23 +1247,9 @@ async function openSharedReader(token) {
   try {
     sharedReaderToken=token;
     const project=await remote.openPublicReader(token);
-    const book=snapshotReaderBook(project.title,project.snapshot,'translated');
-    if(isEpub(project)){
-      const params=new URLSearchParams({share:token,media:'manifest'});
-      const response=await fetch('/api/reader?'+params);
-      if(!response.ok)throw new Error('The shared EPUB illustrations could not be loaded. Please try again.');
-      const illustrations=new Map((await response.json()).map(({id,count,before})=>[id,{count,before}]));
-      for(const chapter of book.chapters){
-        const {count=0,before=0}=illustrations.get(chapter.id)||{},images=[];
-        for(let index=0;index<count;index++){
-          const image=new URLSearchParams({share:token,media:'image',chapter:chapter.id,index:String(index)});
-          images.push({type:'image',src:'/api/reader?'+image,alt:''});
-        }
-        chapter.blocks=[...images.slice(0,before),...chapter.blocks,...images.slice(before)];
-      }
-    }
-    prepareReader(project.title,'SHARED TRANSLATED EDITION');readerProject=project;readerBook=book;
-    return await renderReader();
+    if (!project.file) throw new Error('This shared project file is unavailable.');
+    if(isEpub(project)){const file=await buildTranslatedEpub(project.file,project.snapshot);return await presentReader(file,project.fileName,'SHARED TRANSLATED EDITION');}
+    else{prepareReader(project.title,'SHARED TRANSLATED EDITION');readerProject=project;readerBook=snapshotReaderBook(project.title,project.snapshot,'translated');return await renderReader();}
   } catch (error) {
     prepareReader('Shared EPUB', 'SHARED EDITION');
     $('reader-chapter-title').textContent='This reader link is unavailable.';
