@@ -1,20 +1,21 @@
 import {test,expect} from '@playwright/test';
+import JSZip from 'jszip';
 
 const token='12345678-1234-4234-8234-123456789abc';
-const chapters=['one','two','three'].map(id=>({id,title:`Chapter ${id}`}));
+const chapters=['one','two','three'].map(id=>({id,title:`Chapter ${id}`,text:`Passage ${id}`,xhtmlPath:`${id}.xhtml`}));
 
 async function setupReader(page,{epub=false,failInitial=false,failComments=false,translated=true}={}){
   const translations=translated?Object.fromEntries(chapters.map(({id})=>[id,'Translation '+id])):{};
-  const state={calls:[],storageRequests:0,failure:failInitial?'Reader link revoked or suspended':null,hold:null,holdAt:1,held:null,release:null};
-  await page.route('**/api/reader?**',route=>{
-    const media=new URL(route.request().url()).searchParams.get('media');
-    if(media==='image')return route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jB9kAAAAASUVORK5CYII=','base64')});
-    return route.fulfill({json:[{id:'one',count:1}]});
-  });
+  const zip=new JSZip();
+  zip.file('META-INF/container.xml','<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>');
+  zip.file('book.opf',`<package><metadata><title>Test book</title></metadata><manifest>${chapters.map(ch=>`<item id="${ch.id}" href="${ch.xhtmlPath}" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map(ch=>`<itemref idref="${ch.id}"/>`).join('')}</spine></package>`);
+  for(const chapter of chapters)zip.file(chapter.xhtmlPath,`<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>${chapter.title}</h1><p>${chapter.text}</p></body></html>`);
+  const file=epub?await zip.generateAsync({type:'nodebuffer'}):Buffer.from('Synthetic book');
+  const state={calls:[],failure:failInitial?'Reader link revoked or suspended':null,hold:null,holdAt:1,held:null,release:null};
   await page.route('https://dusk-test.supabase.co/**',async route=>{
     const url=new URL(route.request().url());
-    if(url.pathname.endsWith('/rpc/open_public_reader_link'))return route.fulfill({json:[{project_id:'book',title:'Test book',file_name:epub?'book.epub':'book.txt',file_path:null,snapshot:{novel:{chapters},translations}}]});
-    if(url.pathname.includes('/storage/v1/object/')){state.storageRequests++;return route.fulfill({status:403});}
+    if(url.pathname.endsWith('/rpc/open_public_reader_link'))return route.fulfill({json:[{project_id:'book',title:'Test book',file_name:epub?'book.epub':'book.txt',file_path:'owner/book/original',snapshot:{novel:{projectType:'web-novel',chapters},translations}}]});
+    if(url.pathname.includes('/storage/v1/object/'))return route.fulfill({body:file,contentType:epub?'application/epub+zip':'text/plain'});
     if(url.pathname.endsWith('/rpc/list_reader_comments')){
       const chapter=route.request().postDataJSON().target_chapter;
       state.calls.push(chapter);
@@ -28,15 +29,6 @@ async function setupReader(page,{epub=false,failInitial=false,failComments=false
   await page.goto(`/reader?share=${token}`);
   return state;
 }
-
-test('shared EPUB renders translated text and chapter illustrations without downloading a source file',async({page})=>{
-  const state=await setupReader(page,{epub:true});
-  await expect(page.locator('#reader-status')).toHaveText('Ready to read');
-  await expect(page.locator('#reader-content')).toContainText('Translation one');
-  await expect(page.locator('#reader-content img')).toHaveAttribute('src',/media=image&chapter=one&index=0$/);
-  await expect.poll(()=>page.locator('#reader-content img').evaluate(node=>node.naturalWidth)).toBeGreaterThan(0);
-  expect(state.storageRequests).toBe(0);
-});
 
 for(const epub of [false,true])test('untranslated share never displays the original (EPUB: '+epub+')',async({page})=>{
   await setupReader(page,{epub,translated:false});

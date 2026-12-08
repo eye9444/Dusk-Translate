@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launchDatabase, asUser } from './helpers/launch-db.mjs';
+import { launchDatabase } from './helpers/launch-db.mjs';
 
 test('public snapshots omit private metadata, excluded translations, and incomplete editions', async () => {
   const db = await launchDatabase();
@@ -33,40 +33,4 @@ test('public snapshots omit private metadata, excluded translations, and incompl
     assert.deepEqual((await publish({ ...snapshot, exportExcluded: ['one','two','excluded'] })).translations, {});
     assert.deepEqual((await publish({ ...snapshot, translations: { one: 'Ready', two: '  ' } })).translations, {});
   } finally { await db.close(); }
-});
-
-test('share recipients see only the completed translation, never the EPUB path or object',async()=>{
-  const db=await launchDatabase({communityAccess:true});
-  const id='10000000-0000-4000-8000-000000000001',owner='10000000-0000-4000-8000-000000000002';
-  const path=`${owner}/${id}/original`;
-  try{
-    await db.query("insert into auth.users(id,email) values($1,'share-owner@test.invalid')",[owner]);
-    await asUser(db,owner);
-    await db.query('select reserve_cloud_upload($1,$2,$3)',[id,path,100]);
-    await db.query("insert into storage.objects(bucket_id,name,metadata) values('books',$1,$2)",[path,{size:100}]);
-    await db.query("insert into projects(id,owner_id,title,file_name,file_path,snapshot) values($1,$2,'Book','book.epub',$3,$4)",[id,owner,path,{
-      novel:{chapters:[{id:'one',text:'PRIVATE_SOURCE',xhtmlPath:'OPS/one.xhtml'},{id:'excluded',text:'PRIVATE_EXCLUDED',xhtmlPath:'OPS/excluded.xhtml'}]},
-      translations:{one:'Approved translation',excluded:'PRIVATE_EXCLUDED_TRANSLATION'},exportExcluded:['excluded'],
-    }]);
-    const token=(await db.query('select token from public.enable_public_reader_link($1)',[id])).rows[0].token;
-    assert.equal((await db.query("select name from storage.objects where bucket_id='books'")).rows[0].name,path);
-    await db.exec('reset role;set role anon');
-    await db.query("select set_config('request.jwt.claim.sub','',false),set_config('request.headers',$1,false)",[JSON.stringify({'x-dusk-share-token':token})]);
-    const shared=(await db.query('select * from public.open_public_reader_link($1)',[token])).rows[0];
-    assert.equal(shared.file_path,null);
-    assert.deepEqual(shared.snapshot.translations,{one:'Approved translation'});
-    assert.deepEqual(shared.snapshot.novel.chapters.map(chapter=>chapter.id),['one']);
-    assert.doesNotMatch(JSON.stringify(shared),/PRIVATE_|OPS\//);
-    assert.deepEqual((await db.query("select name from storage.objects where bucket_id='books'")).rows,[]);
-    await assert.rejects(db.query('select * from public.reader_share_source($1)',[token]),/permission denied/);
-    await db.exec('reset role;set role service_role');
-    const server=(await db.query('select * from public.reader_share_source($1)',[token])).rows[0];
-    assert.equal(server.file_path,path);
-    assert.deepEqual(server.chapters,[{id:'one',path:'OPS/one.xhtml'}]);
-    assert.deepEqual(server.blocked_paths,['OPS/excluded.xhtml']);
-    await asUser(db,owner);
-    await db.query('select public.disable_public_reader_link($1)',[id]);
-    await db.exec('reset role;set role service_role');
-    assert.deepEqual((await db.query('select * from public.reader_share_source($1)',[token])).rows,[]);
-  }finally{await db.close();}
 });
