@@ -165,9 +165,6 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
       // A missing animation event must never leave an overlay covering the library.
       const entry = { motion, fade, timeout: setTimeout(finish, duration + 50) };
       handoff = entry;
-      // Start the live handoff before a busy renderer can miss its first animation frame.
-      entryMotionTime += 1 / 60;
-      draw();
       wake();
       fade.finished.then(() => { if (handoff === entry) finish(); }, () => {});
     } catch {
