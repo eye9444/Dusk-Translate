@@ -1,30 +1,20 @@
 import {test,expect} from '@playwright/test';
-test('touch rotation interpolates between samples and stops rendering when hidden',async({page})=>{
-  await page.setViewportSize({width:390,height:844});
+
+test.use({reducedMotion:'reduce',launchOptions:{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}});
+
+test('sign-in dialog scrolls without a default scrollbar on short screens',async({page})=>{
+  await page.setViewportSize({width:390,height:480});
   await page.goto('/');
-  const art=page.locator('.welcome-art');
-  await art.scrollIntoViewIfNeeded();
-  const box=await art.boundingBox();
-  const client=await page.context().newCDPSession(page);
-  const point={x:box.x+box.width*.3,y:box.y+box.height*.5};
-  await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
-  const before=Number(await art.getAttribute('data-rotation'));
-  await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...point,x:point.x+90}]});
-  await page.waitForTimeout(20);
-  const first=Number(await art.getAttribute('data-rotation'));
-  await page.waitForTimeout(120);
-  const later=Number(await art.getAttribute('data-rotation'));
-  expect(first).toBeGreaterThan(before);
-  expect(later).toBeGreaterThan(first);
-  expect(await page.evaluate(()=>getSelection().toString())).toBe('');
-  await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await page.locator('#welcome-guest').click();
-  await expect(art).toBeHidden();
-  await page.waitForTimeout(100);
-  const stopped=await art.getAttribute('data-rotation');
-  await page.waitForTimeout(150);
-  expect(await art.getAttribute('data-rotation')).toBe(stopped);
+  await page.locator('#welcome-signup').click();
+  const dialog=page.locator('#auth-dialog');
+  await expect(dialog).toHaveCSS('scrollbar-width','none');
+  const scrolled=await dialog.evaluate(node=>{
+    node.scrollTop=node.scrollHeight;
+    return node.scrollTop;
+  });
+  expect(scrolled).toBeGreaterThan(0);
 });
+
 test('signed-out welcome hides projects and offers authentication',async({page})=>{
   await page.goto('/');await expect(page.locator('#welcome')).toBeVisible();await expect(page.locator('#library')).toBeHidden();
   await page.locator('#welcome-signup').click();await expect(page.locator('#auth-submit')).toHaveText('Create account');
@@ -41,15 +31,16 @@ test('public feature page is crawlable and usable on mobile',async({page})=>{
   await expect(page.getByRole('link',{name:'Start translating'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
-test('feedback stays in the library and features move to the hero footer',async({page})=>{
+test('feedback stays in the library and features remain accessible from the hero',async({page})=>{
   await page.goto('/');
   await expect(page.locator('#feedback')).toBeHidden();
-  await expect(page.locator('.welcome-notes a',{hasText:'Explore features'})).toBeVisible();
+  await expect(page.locator('.welcome-links a',{hasText:'Explore features'})).toBeVisible();
   await page.locator('#welcome-guest').click();
   await expect(page.locator('#feedback')).toBeVisible();
 });
 test('welcome layout fits desktop and mobile in both themes',async({page})=>{
   for(const width of [1920,390,320]){
+    await page.emulateMedia({reducedMotion:'reduce'});
     await page.setViewportSize({width,height:1080});await page.goto('/');
     for(const theme of ['dusk','eclipse']){
       await page.evaluate(theme=>{localStorage.setItem('theme',theme);location.reload();},theme);
@@ -72,6 +63,7 @@ test('primary actions use accessible white text on the deeper orange',async({pag
 });
 
 test('signed-out welcome never automatically opens release notes',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.clock.install();
   await page.goto('/');
   await expect(page.locator('#welcome-signin')).toBeVisible();
@@ -79,40 +71,97 @@ test('signed-out welcome never automatically opens release notes',async({page})=
   await expect(page.locator('#whats-new-dialog')).toBeHidden();
 });
 
-test('the welcome planet spins, fades its cards, and rewards sustained rotation',async({page})=>{
-  await page.route('https://www.youtube-nocookie.com/**',route=>route.fulfill({contentType:'text/html',body:'<p>Video player fixture</p>'}));
-  await page.setViewportSize({width:1440,height:900});await page.goto('/');
-  const art=page.locator('.welcome-art'),box=await art.boundingBox();
-  const visibleMoonLayers=await art.locator('.moon-revolution').evaluateAll((layers)=>layers.filter((layer)=>getComputedStyle(layer).visibility!=='hidden').length);
-  expect(visibleMoonLayers).toBe(1);
-  await expect(art.locator('.planet-surface')).toHaveCount(0);
-  await page.mouse.move(box.x+120,box.y+box.height/2);await page.mouse.down();
-  const heldRotation=await art.getAttribute('data-rotation');
-  await page.waitForTimeout(300);
-  expect(await art.getAttribute('data-rotation')).toBe(heldRotation);
-  await expect(art.locator('.source-page')).toHaveCSS('opacity','1');
-  await page.mouse.move(box.x+520,box.y+box.height/2,{steps:4});
-  await expect(art.locator('.source-page')).toHaveCSS('opacity','0');
-  await expect(art.locator('.translated-page')).toHaveCSS('opacity','0');
-  await expect(art.locator('.source-page')).toHaveCSS('filter','none');
-  expect(Number(await art.getAttribute('data-rotation'))).toBeGreaterThan(Number(heldRotation));
-  expect(await art.locator('.orbit-front').getAttribute('transform')).toBe(await art.locator('.orbit-back').getAttribute('transform'));
-  for(let index=0;index<5;index++){
-    await page.mouse.move(box.x+120,box.y+box.height/2,{steps:2});
-    await page.mouse.move(box.x+520,box.y+box.height/2,{steps:2});
-  }
-  await expect(page.locator('#heaven-sequence')).toBeHidden();
-  expect(await page.evaluate(()=>getSelection().toString())).toBe('');
-  for(let index=0;index<12;index++){
-    await page.mouse.move(box.x+120,box.y+box.height/2,{steps:2});
-    await page.mouse.move(box.x+520,box.y+box.height/2,{steps:2});
-  }
-  await expect(page.locator('#heaven-sequence')).toBeVisible();
-  await expect(page.locator('#heaven-sequence iframe')).toHaveAttribute('src',/youtube-nocookie.com\/embed\/jWOetWUeAts/);
-  await page.mouse.up();
-  await page.getByRole('button',{name:'Close Esc'}).click();
-  await expect(page.locator('#heaven-sequence')).toBeHidden();
-  await expect(page.locator('#heaven-sequence iframe')).not.toHaveAttribute('src');
-  await expect(page.locator('#welcome')).not.toHaveAttribute('inert');
-  await expect(art.locator('.source-page')).toHaveCSS('opacity','1');
+test.describe('live planet',()=>{
+  test.use({reducedMotion:'no-preference'});
+  test('the ready planet centres once and releases its canvas after guest entry',async({page})=>{
+    await page.addInitScript(()=>{
+      window.entryDraws=0;
+      const draw=WebGL2RenderingContext.prototype.drawArrays;
+      WebGL2RenderingContext.prototype.drawArrays=function(...args){
+        if(this.canvas.closest('#library-entry'))window.entryDraws++;
+        return draw.apply(this,args);
+      };
+    });
+    await page.goto('/');
+    const stage=page.locator('.welcome-stage');
+    await expect(stage).toHaveAttribute('data-rendered','true');
+    const entry=page.locator('#library-entry');
+    // Sample during the click so software rendering cannot outlast the short overlay.
+    const entryStarted=await page.locator('#welcome-guest').evaluate(button=>{
+      button.click();
+      const overlay=document.getElementById('library-entry');
+      const artwork=overlay.querySelector('.planet-visual');
+      const canvas=artwork?.querySelector('canvas');
+      return !overlay.hidden && canvas?.clientWidth > artwork.clientWidth
+        && getComputedStyle(artwork).overflow === 'visible';
+    });
+    expect(entryStarted).toBe(true);
+    await expect(page.locator('#library')).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>window.entryDraws)).toBeGreaterThan(0);
+    await expect(entry).toBeHidden();
+    await expect(page.locator('.planet-visual canvas')).toHaveCount(0);
+    await page.locator('#refresh').click();
+    await expect(entry).toBeHidden();
+    await page.reload();
+    await expect(page.locator('#library')).toBeVisible();
+    await expect(entry).toBeHidden();
+  });
+
+  test('switching to reduced motion ends an in-progress handoff',async({page})=>{
+    await page.goto('/');
+    await expect(page.locator('.welcome-stage')).toHaveAttribute('data-rendered','true');
+    const entry=page.locator('#library-entry');
+    // Hold app timers so the normal deadline cannot finish the animation first.
+    const now=new Date();
+    await page.clock.install({time:now});
+    await page.clock.pauseAt(new Date(now.getTime()+100));
+    const entryStarted=await page.locator('#welcome-guest').evaluate(button=>{
+      const overlay=document.getElementById('library-entry');
+      button.click();
+      for(const animation of overlay.getAnimations({subtree:true}))animation.pause();
+      return !overlay.hidden;
+    });
+    expect(entryStarted).toBe(true);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await expect(entry).toBeHidden();
+    await expect(page.locator('#new-project')).toBeVisible();
+  });
+
+  test('pause freezes the orbit and suppresses the entry animation',async({page})=>{
+    await page.goto('/');
+    const pause=page.getByRole('button',{name:'Pause motion'});
+    await pause.click();
+    await expect(pause).toHaveAttribute('aria-pressed','true');
+    await page.locator('#welcome-guest').click();
+    await expect(page.locator('#library')).toBeVisible();
+    await expect(page.locator('#library-entry')).toBeHidden();
+  });
+});
+
+for(const fallback of ['reduced motion','WebGL unavailable']){
+  test(`${fallback} keeps the still image and gives immediate library access`,async({page})=>{
+    if(fallback==='reduced motion')await page.emulateMedia({reducedMotion:'reduce'});
+    else {
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.addInitScript(()=>{
+        const getContext=HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext=function(kind,...args){
+          return kind.startsWith('webgl') ? null : getContext.call(this,kind,...args);
+        };
+      });
+    }
+    await page.goto('/');
+    await expect.poll(()=>page.locator('.planet-visual img').evaluate(image=>image.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.locator('#planet-pause')).toBeHidden();
+    await page.locator('#welcome-guest').click();
+    await expect(page.locator('#library')).toBeVisible();
+    await expect(page.locator('#library-entry')).toBeHidden();
+  });
+}
+
+test('a signed-out direct library visit stays on the landing page',async({page})=>{
+  await page.goto('/home');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('#welcome')).toBeVisible();
+  await expect(page.locator('#library')).toBeHidden();
 });

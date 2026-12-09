@@ -22,7 +22,9 @@
   const commentGutter=document.createElement('div');commentGutter.className='comment-gutter';
   const selectionTools=document.createElement('div');selectionTools.className='selection-tools';selectionTools.hidden=true;
   const selectionRuby=document.createElement('button');selectionRuby.id='host-selection-ruby';selectionRuby.type='button';selectionRuby.textContent='Ruby';selectionRuby.setAttribute('aria-label','Add ruby text to selection');selectionTools.append(selectionRuby);
-  document.body.append(rubyNotes,rubyOverlay,commentGutter,selectionTools); toolMenu.append(comments,ruby);
+  document.body.append(rubyNotes,rubyOverlay,commentGutter,selectionTools);
+  toolMenu.insertBefore(comments,shortcutHelp);
+  toolMenu.insertBefore(ruby,shortcutHelp);
   let commentThreads=[],rubyAnnotations=[],hoverLine=null,hoverClearTimer=null,selecting=false,selectionTimer=null;
   const rubyByChapter=new Map();
   const rubyClose=document.createElement('button');rubyClose.type='button';rubyClose.textContent='Close';rubyClose.onclick=()=>{rubyNotes.hidden=true;};
@@ -31,8 +33,11 @@
   const scheduleHoverClear=()=>{clearTimeout(hoverClearTimer);hoverClearTimer=setTimeout(()=>{if(commentGutter.querySelector(':hover')||commentGutter.contains(document.activeElement))return;hoverLine=null;renderCommentGutter();},240);};
   function marker(selection,count=0,hover=false){const root=document.getElementById(selection.pane==='source'?'src-txt':'tl-out'),range=textRange(root,selection.start,selection.end);if(!range)return null;const rect=range.getClientRects()[0]||range.getBoundingClientRect(),pane=root.closest('.pane').getBoundingClientRect(),button=document.createElement('button'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');button.type='button';button.className=`line-comment${hover?' is-hover':''}${count?' has-comments':''}`;button.style.left=`${pane.right-67}px`;button.style.top=`${Math.max(pane.top+38,rect.top)}px`;button.setAttribute('aria-label',count?`${count} comments on this line`:'Comment on this line');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d','M5 5.5h14v10H9.5L5 19.5v-14Z');svg.append(path);button.append(svg);if(count)button.dataset.count=String(count);button.onpointerenter=()=>clearTimeout(hoverClearTimer);button.onpointerleave=scheduleHoverClear;button.onclick=()=>send('editor:action',{action:'comments',selection});return button;}
   function renderCommentGutter(){
-    if(!novel)return;
-    const chapterId=novel.chapters[cur].id,groups=new Map();
+    const chapterId=novel?.chapters[cur]?.id;
+    const hasDiscussion=chapterId && commentThreads.some(thread=>!thread.resolved && thread.anchor?.chapterId===chapterId);
+    commentsQuick.hidden=!canEdit || !hasDiscussion;
+    if(!chapterId)return;
+    const groups=new Map();
     for(const thread of commentThreads.filter(item=>!item.resolved&&item.anchor?.chapterId===chapterId)){
       const anchor=thread.anchor,key=`${anchor.pane}:${anchor.start}:${anchor.end}`,entry=groups.get(key)||{anchor,count:0};entry.count+=(thread.messages?.length||1);groups.set(key,entry);
     }

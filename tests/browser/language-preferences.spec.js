@@ -17,7 +17,7 @@ for(const [source,target,text] of [
   await editor.locator('#tl-out').fill('A completed test translation.');await expect(page.locator('#save-status')).toHaveText('Saved on this device');
   await leave(page);await page.reload();await page.locator('.project-card').first().click();
   await expect(editor.locator('#src-txt')).toHaveAttribute('lang',source);await expect(editor.locator('#tl-out')).toHaveAttribute('lang',target);await expect(editor.locator('#tl-out')).toHaveText('A completed test translation.');
-  const pending=page.waitForEvent('download');await editor.locator('#btn-epub-export').click();const download=await pending;
+  const pending=page.waitForEvent('download');await editor.locator('#host-exports').click();await editor.locator('#btn-epub-export').click();const download=await pending;
   const zip=await JSZip.loadAsync(await readFile(await download.path())),opf=Object.values(zip.files).find(file=>file.name.endsWith('.opf'));
   expect(await opf.async('string')).toContain(`<dc:language>${target}</dc:language>`);
 });

@@ -21,6 +21,7 @@
     "@xmldom/xmldom": "^0.9.12",
     "jszip": "3.10.1",
     "sharp": "^0.35.5",
+    "three": "0.187.0",
     "yjs": "^13.6.33"
   },
   "devDependencies": {

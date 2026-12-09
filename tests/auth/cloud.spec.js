@@ -43,9 +43,9 @@ test('cloud saves original, translation, glossary and position across a fresh br
   await page.locator('#new-project').click();await page.locator('#new-title').fill('Cloud book');await page.locator('#new-file').setInputFiles({name:'cloud.txt',mimeType:'text/plain',buffer:Buffer.from(state.source)});await page.locator('#create-submit').click();
   const editor=page.frameLocator('#editor');await expect(editor.locator('#src-txt')).toContainText('Original test chapter');
   await editor.locator('#tl-out').fill('A saved cloud translation.');await editor.getByRole('button',{name:'Glossary',exact:true}).click();await editor.locator('#glossary').fill('name = Name');
-  await editor.locator('#api-key').fill('DO_NOT_SAVE_THIS_PROVIDER_KEY');await expect(page.locator('#save-status')).toHaveText('Saved to your account');
+  await editor.locator('.provider-disclosure summary').click();await editor.locator('#api-key').fill('DO_NOT_SAVE_THIS_PROVIDER_KEY');await expect(page.locator('#save-status')).toHaveText('Saved to your account');
   expect(state.uploaded).toBe(true);expect(JSON.stringify(state.row)).not.toContain('DO_NOT_SAVE');expect(state.row.snapshot.glossary).toBe('name = Name');
-  const other=await browser.newContext({baseURL:'http://127.0.0.1:4174'});await backend(other,state);
+  const other=await browser.newContext({baseURL:'http://127.0.0.1:4174',reducedMotion:'reduce'});await backend(other,state);
   try{
     const second=await other.newPage();await second.goto('http://127.0.0.1:4174/');await signin(second);
     await second.locator('.project-card').first().click();

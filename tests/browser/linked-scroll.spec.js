@@ -17,7 +17,6 @@ for(const viewport of [{width:1440,height:1000},{width:390,height:844}]) {
   test(`linked scrolling works in both directions at ${viewport.width}px`,async({page})=>{
     await page.setViewportSize(viewport);
     const editor=await editorWithLongText(page);
-    if(viewport.width<851)await editor.locator('summary').filter({hasText:'Translation tools'}).click();
     const toggle=editor.locator('#host-linked-scroll');
     await expect(toggle).toHaveAttribute('aria-pressed','false');
     await toggle.click();
@@ -67,7 +66,7 @@ test('quota meter distinguishes local work and shows completed, reserved, and re
 
 test('guest API spending notice can be canceled and has no account preference checkbox',async({page})=>{
   const editor=await editorWithLongText(page);
-  await editor.locator('#api-key').fill('sk-or-test-not-a-real-key');
+  await editor.locator('.provider-disclosure summary').click();await editor.locator('#api-key').fill('sk-or-test-not-a-real-key');
   const notice=page.locator('.spending-notice');
   await expect(notice).toBeVisible();
   await expect(notice.locator('label')).toBeHidden();
@@ -105,7 +104,7 @@ test('local translation waits for spending consent and keeps the provider key ou
   await editor.locator('#model-select').evaluate(node=>{
     node.replaceChildren(new Option('Test model','or|unit-test-model',true,true));node.dispatchEvent(new Event('change'));
   });
-  await editor.locator('#api-key').fill(key);
+  await editor.locator('.provider-disclosure summary').click();await editor.locator('#api-key').fill(key);
   await expect(page.locator('.spending-notice')).toBeVisible();
   expect(calls).toBe(0);
   await page.locator('.spending-notice').getByRole('button',{name:'Continue',exact:true}).click();

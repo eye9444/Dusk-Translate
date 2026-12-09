@@ -1,6 +1,8 @@
 import {test,expect} from '@playwright/test';
 import JSZip from 'jszip';
 
+test.use({reducedMotion:'reduce'});
+
 const sizes=[{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:851,height:600},{width:1024,height:768},{width:1280,height:720},{width:1920,height:540},{width:2560,height:1080}];
 async function inside(locator){
   const bounds=await locator.evaluate(el=>{
@@ -27,23 +29,29 @@ for(const size of sizes){
     await page.locator('#create-submit').click();
     const frame=page.frameLocator('#editor');
     await expect(frame.locator('#src-txt')).toContainText('Source paragraph.');
-    if(size.width<=850)await frame.locator('.provider-disclosure summary').click();
+    await frame.locator('.provider-disclosure summary').click();
     for(const id of ['#api-key','#model-select','#model-import']){
       await inside(frame.locator(id));
       await frame.locator(id).scrollIntoViewIfNeeded();
       await expect(frame.locator(id)).toBeInViewport();
     }
-    if(size.width<=850)await frame.locator('.tool-disclosure summary').click();
-    for(const id of ['#btn-tl','#btn-export','#host-prompt-button']){
-      await inside(frame.locator(id));
-      await frame.locator(id).scrollIntoViewIfNeeded();
-      await expect(frame.locator(id)).toBeInViewport();
-    }
-    if(size.width<=850)await frame.locator('.tool-disclosure summary').click();
+    await frame.locator('.provider-disclosure summary').click();
+    for(const id of ['#btn-tl','#btn-prev','#btn-next','#host-exports','#host-tools']) await inside(frame.locator(id));
+    await frame.locator('#host-exports').click();
+    for(const id of ['#btn-export','#btn-epub-export','#host-backup']) await inside(frame.locator(id));
+    await frame.locator('#host-tools').click();
+    await inside(frame.locator('#host-custom-prompt'));
+    await frame.locator('#host-tools').click();
     for(const id of ['#src-txt','#tl-out']){
       const box=await frame.locator(id).boundingBox();
       expect(box.height).toBeGreaterThan(30);
       expect(box.y+box.height).toBeLessThanOrEqual(size.height+1);
+    }
+    if(size.width<=850){
+      const source=await frame.locator('.pane-left').boundingBox();
+      const translation=await frame.locator('.pane:not(.pane-left)').boundingBox();
+      expect(translation.y).toBeGreaterThan(source.y);
+      expect(Math.abs(translation.height-source.height)).toBeLessThanOrEqual(2);
     }
     await page.screenshot({path:test.info().outputPath('editor.png')});
     await frame.locator('#host-menu').click();

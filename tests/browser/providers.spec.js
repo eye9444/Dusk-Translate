@@ -17,6 +17,7 @@ test('OpenAI and Claude catalogs select their own models and stream translations
       const events=provider==='claude'?[{type:'content_block_delta',delta:{type:'text_delta',text:'Hello there.'}},{type:'message_delta',delta:{stop_reason:'end_turn'}},{type:'message_stop'}]:[{choices:[{delta:{content:'Hello there.'},finish_reason:'stop'}]}];
       return route.fulfill({contentType:'text/event-stream',body:events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join('')});
     });
+    await editor.locator('.provider-disclosure summary').click();
     await editor.locator('#api-key').fill(key);await editor.locator('#model-import').click();
     await editor.locator('#provider-select').selectOption(provider);await editor.locator('#import-all-models').click();
     await expect(editor.locator('#model-select')).toHaveValue(`${provider}|${model}`);
@@ -46,6 +47,7 @@ test('custom provider manual model, URL validation and mobile title bounds',asyn
 });
 test('provider key and URL are remembered only after explicit opt-in',async({page})=>{
   const editor=await openEditor(page),key='custom-device-only-test-key',url='https://tokify.sale/v1';
+  await editor.locator('.provider-disclosure summary').click();
   await editor.locator('#model-import').click();
   await editor.locator('#provider-select').selectOption('custom');
   await editor.locator('#provider-base-url').fill(url);
@@ -57,6 +59,7 @@ test('provider key and URL are remembered only after explicit opt-in',async({pag
   expect(stored).toMatchObject({key,url,provider:'custom'});expect(stored.expiresAt).toBeGreaterThan(Date.now());
   await page.reload();await page.locator('.project-card').first().click();
   await expect(editor.locator('#api-key')).toHaveValue(key);
+  await editor.locator('.provider-disclosure summary').click();
   await editor.locator('#model-import').click();
   await expect(editor.locator('#provider-base-url')).toHaveValue(url);
   await expect(editor.locator('#provider-select')).toHaveValue('custom');
@@ -72,6 +75,8 @@ test('mobile reader truncates long chapter tabs and keeps their full labels',asy
   await page.goto('/');await page.locator('#reader-file').setInputFiles({name:'long-title.epub',mimeType:'application/epub+zip',buffer:await zip.generateAsync({type:'nodebuffer'})});
   const tab=page.locator('#reader-chapters button').first();await expect(tab).toHaveAttribute('title',title);
   expect(await tab.evaluate(el=>el.getBoundingClientRect().width)).toBeLessThanOrEqual(220);
-  expect(await tab.evaluate(el=>getComputedStyle(el).textOverflow)).toBe('ellipsis');
+  const label=tab.locator('.reader-chapter-label');
+  await expect(label).toHaveCSS('text-overflow','ellipsis');
+  expect(await label.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
   await tab.click();await expect(page.locator('#reader-content')).toContainText('Test chapter.');
 });
