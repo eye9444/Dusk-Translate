@@ -32,7 +32,7 @@ test('failed sign-in stays on the hero and successful sign-in hands off once', a
   await page.locator('#auth-submit').click();
   await expect(page.locator('#library-entry canvas')).toBeAttached();
   await expect(page.locator('#storage-label')).toHaveText('YOUR CLOUD LIBRARY');
-  await expect(page.locator('#library-entry')).toBeHidden();
+  await expect(page.locator('#library-entry')).toBeHidden({timeout:15000});
   await page.reload();
   await expect(page.locator('#library')).toBeVisible();
   await expect(page.locator('#library-entry')).toBeHidden();

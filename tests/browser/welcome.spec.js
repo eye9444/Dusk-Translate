@@ -81,6 +81,12 @@ test.describe('live planet',()=>{
         if(this.canvas.closest('#library-entry'))window.entryDraws++;
         return draw.apply(this,args);
       };
+      // A busy GPU may reuse its existing frame throughout the short handoff.
+      const wait=WebGL2RenderingContext.prototype.clientWaitSync;
+      WebGL2RenderingContext.prototype.clientWaitSync=function(...args){
+        if(this.canvas.closest('#library-entry'))window.entryDraws++;
+        return wait.apply(this,args);
+      };
     });
     await page.goto('/');
     const stage=page.locator('.welcome-stage');

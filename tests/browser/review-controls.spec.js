@@ -10,6 +10,7 @@ async function openEditor(page){
 }
 
 test('hover comment control remains clickable and uses the theme foreground',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('theme','dusk'));
   const editor=await openEditor(page);
   await page.locator('#theme').evaluate(button=>button.click());
   await expect(editor.locator('body')).toHaveClass(/eclipse/);
@@ -52,6 +53,7 @@ test('image dialog has a persistent X and dismisses from the backdrop',async({pa
   await expect(page.getByRole('button',{name:'Close book images'})).toBeInViewport();
   await page.getByRole('button',{name:'Close book images'}).click();await expect(page.locator('#images-dialog')).toBeHidden();
   await editor.locator('#host-tools').click();await editor.locator('#host-images').click();
+  await expect(page.locator('#images-dialog')).toBeVisible();
   await page.mouse.click(2,2);await expect(page.locator('#images-dialog')).toBeHidden();
   expect(await page.locator('#images-dialog').evaluate(node=>getComputedStyle(node).boxShadow)).not.toContain('inset');
 });
