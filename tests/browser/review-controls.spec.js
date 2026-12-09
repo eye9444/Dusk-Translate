@@ -53,6 +53,7 @@ test('image dialog has a persistent X and dismisses from the backdrop',async({pa
   await expect(page.getByRole('button',{name:'Close book images'})).toBeInViewport();
   await page.getByRole('button',{name:'Close book images'}).click();await expect(page.locator('#images-dialog')).toBeHidden();
   await editor.locator('#host-tools').click();await editor.locator('#host-images').click();
+  await expect(page.locator('#images-dialog')).toBeVisible();
   await page.mouse.click(2,2);await expect(page.locator('#images-dialog')).toBeHidden();
   expect(await page.locator('#images-dialog').evaluate(node=>getComputedStyle(node).boxShadow)).not.toContain('inset');
 });
