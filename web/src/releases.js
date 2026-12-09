@@ -1,5 +1,12 @@
 // Announcements use the creator's final wording when supplied.
 export const RELEASES=Object.freeze([
+  Object.freeze({id:'2026-12-09-v210-ui',date:'2026-12-09',title:'Got dumped by my gf, so I dumped the old UI too',paragraphs:Object.freeze([
+    "Hey everyone, yes, it's been a long time. I got dumped by my gf at the start of the month so I had to take some more time off to recover. I want a hot Japanese girlfriend again, pls send help 💀",
+  ]),items:Object.freeze([
+    "The old terminal-style surfaces are gone from the hero and library, replaced with a cleaner black-and-orange layout for better consistency with the editor.",
+    "Custom transition to home screen, because apparently a normal page transition was not dramatic enough for a novel translation tool.",
+    "Reduced-motion preferences stop the animation.",
+  ]),closing:"Well, that's all I did today. I'll do a smaller shadow drop soon to fix the Team Workflow tool and actually make it usable instead of the rough prototype that barely works.\n\nIt's been a rough week since a large part of my motivation to work on this project was her. However, that was never the first or only thing driving me. I assure you that I'll keep developing and maintaining this project no matter what happens, even if it hurts like hell, since this is still a place for my creative outlet.\n\nWell, that's all from me for now. Join the Discord to mourn with me lol."}),
   Object.freeze({id:'2026-11-02-v210',date:'2026-11-02',title:'Local notes, clearer errors, and some housekeeping',paragraphs:Object.freeze([
     "Hey everyone, here's v2.1. Mostly fixes and cleanup this time. The toolkit hasn't gained another row of buttons, which I think we can all appreciate.",
   ]),items:Object.freeze([
