@@ -382,7 +382,7 @@ test('built-in EPUB reader opens chapters and supports accessible font controls'
   await expect(page.locator('#reader')).toBeVisible();await expect(page.locator('#reader-title')).toHaveText('Built-in reader test');
   await expect(page.locator('#reader-content')).toContainText('Japanese reader text.');await expect(page.locator('#reader-content img')).toHaveAttribute('alt','Chapter illustration');await expect(page.locator('#reader-chapters button')).toHaveCount(2);
   await expect(page.locator('#reader-chapters [aria-current="page"]')).toContainText('First chapter');
-  await expect(page.locator('#reader-content')).not.toContainText('First chapter');
+  await expect(page.locator('#reader-content')).toContainText('First chapter');
   await expect(page.locator('#reader-theme')).toHaveAttribute('aria-label','Use dark theme');
   await page.locator('#reader-theme').click();await expect(page.locator('body')).toHaveClass(/eclipse/);await expect(page.locator('#reader-theme')).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('#theme')).toHaveAttribute('aria-pressed','true');

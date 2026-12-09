@@ -70,7 +70,7 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
       lastFrame = now;
       const dt = Math.min(elapsed, 70) / 1000;
       time += dt * scene.speed;
-      if (handoff) entryMotionTime += dt;
+      if (handoff) entryMotionTime += dt * (0.4 + Math.min(entryMotionTime * 3, 1.6));
       par = par.map((value, axis) => value + (target[axis] - value) * (1 - Math.exp(-2.4 * dt)));
       if (elapsed > 65) slowFrames++;
       else slowFrames = Math.max(0, slowFrames - 1);
@@ -101,7 +101,7 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
       scene = createAsteroidBeltScene(canvas, { accent, compact: mobile.matches });
       draw();
       if (!scene) return;
-      pause.hidden = false;
+      pause.hidden = !['preview', 'development'].includes(import.meta.env.VITE_APP_ENV);
       wake();
     } catch {
       fail();

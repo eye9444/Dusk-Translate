@@ -26,10 +26,9 @@ const BELT_PLANET_DEFAULTS = {
   haze: 1,
   beltShadow: 0.85,
 
-  speed: 0.36,
+  speed: 0.58,
 
   stippleSize: 1,
-  levels: 7,
   stars: 0.13,
   grain: 0.36,
   exposure: 1.22,
@@ -59,8 +58,8 @@ function rng(seed) {
 
 /** Orbital rate in rad/s at radius r (planet radii): Kepler, so the inside laps the outside. */
 const ORBIT_K = 0.24
-const ENTRY_PLANET_SPIN = 0.58
-const ENTRY_BELT_SPIN = 0.26
+const ENTRY_PLANET_SPIN = 2.3
+const ENTRY_BELT_SPIN = 1.05
 /** Radial density of the belt, 0..1: soft edges and two faint gaps. The shader uses the same curve. */
 function beltDensity(r, inner, outer) {
   const t = (r - inner) / Math.max(outer - inner, 1e-3)
@@ -493,7 +492,6 @@ const POST_FRAG = /* glsl */ `
 uniform sampler2D uScene;
 uniform vec2 uRes;
 uniform float uCell;
-uniform float uLevels;
 uniform float uExposure;
 uniform float uGrain;
 uniform vec3 uInk;
@@ -505,7 +503,6 @@ float hash12(vec2 p) {
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
 }
-float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 float tone(vec2 uv) {
   float x = texture2D(uScene, uv).r;
   float l = 1.0 - exp(-x * uExposure * 2.6);
@@ -514,12 +511,10 @@ float tone(vec2 uv) {
 void main() {
   vec2 fc = gl_FragCoord.xy;
   vec2 cell = floor(fc / uCell);
-  vec2 uv = (cell + 0.5) * uCell / uRes;
+  vec2 uv = fc / uRes;
   float luminance = tone(uv);
   luminance += uGrain * 0.012 * step(0.985, hash12(cell + 3.1));
-  float threshold = mix(ign(cell), hash12(cell), 0.45);
-  float levels = uLevels - 1.0;
-  float v = clamp(floor(luminance * levels + threshold) / levels, 0.0, 1.0);
+  float v = clamp(luminance, 0.0, 1.0);
   vec2 light = texture2D(uScene, uv).rg;
   float terrain = clamp((light.r - light.g) / max(light.r, 0.0001), 0.0, 1.0);
   vec3 copper = mix(uRust, uCopper, smoothstep(0.07, 0.95, v));
@@ -771,7 +766,6 @@ function buildScene(renderer, P, disposables) {
         uScene: { value: sceneTarget.texture },
         uRes: { value: new THREE.Vector2(1, 1) },
         uCell: { value: 2 },
-        uLevels: { value: 4 },
         uExposure: { value: 1 },
         uGrain: { value: 1 },
         uInk: { value: new THREE.Vector3(...hexToRgb(P.ink)) },
@@ -841,7 +835,6 @@ function buildScene(renderer, P, disposables) {
     const u = postMat.uniforms
     u.uRes.value.set(width, height)
     u.uCell.value = Math.max(1, Math.round(p.stippleSize * dpr))
-    u.uLevels.value = p.levels
     u.uExposure.value = p.exposure
     u.uGrain.value = p.grain
     renderer.render(postScene, orthoCam)
@@ -892,7 +885,8 @@ export function createAsteroidBeltScene(canvas, { accent, compact }) {
           pendingFrame = null;
           if (status === gl.WAIT_FAILED) throw new Error('Planet rendering failed');
         }
-        const dpr = Math.min(window.devicePixelRatio || 1, compact ? 1 : 1.35, Math.sqrt(600000) / side);
+        const pixelBudget = compact ? 900000 : 2300000;
+        const dpr = Math.min(window.devicePixelRatio || 1, compact ? 1.35 : 1.5, Math.sqrt(pixelBudget) / side);
         const nextSize = Math.max(1, Math.round(side * dpr * quality));
         if (nextSize !== drawSize) {
           drawSize = nextSize;
