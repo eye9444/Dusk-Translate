@@ -68,10 +68,11 @@ test('signed-in readers see the creator letter and older feature notes',async({p
   const dialog=page.locator('#whats-new-dialog');
   await expect(dialog).toBeVisible();
   const latest=dialog.locator('article').first();
-  await expect(latest.getByRole('heading')).toHaveText('Local notes, clearer errors, and some housekeeping');
+  await expect(latest.getByRole('heading')).toHaveText('Got dumped by my gf, so I dumped the old UI too');
   await expect(latest.locator('li')).toHaveCount(3);
-  await expect(latest.locator('.release-letter').last()).toContainText('not a claim that the whole site is suddenly faster');
-  await expect(latest.locator('p').last()).toHaveClass('release-signature');
+  await expect(latest.locator('.release-letter').last()).toContainText('shadow drop');
+  await expect(latest.locator('.release-signature')).toHaveCount(0);
+  await expect(dialog.locator('article').filter({has:page.getByRole('heading',{name:'Local notes, clearer errors, and some housekeeping'})}).locator('.release-signature')).toHaveText('Eye, creator of DuskTranslate');
   expect(await latest.evaluate(node=>Boolean(node.querySelector('ul').compareDocumentPosition(node.querySelectorAll('.release-letter')[1])&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await page.setViewportSize({width:390,height:844});
   const creatorLetter=dialog.locator('article').filter({has:page.getByRole('heading',{name:"I'm making DuskTranslate free"})});
@@ -207,8 +208,10 @@ test('PKCE password recovery opens password update, not Google login',async({pag
 
 test('account forms fit mobile in both themes',async({page},testInfo)=>{
   await page.setViewportSize({width:390,height:844});await page.goto('/');
-  for(const theme of ['light','eclipse']){
-    if(theme==='eclipse')await page.locator('#theme').click();
+  for(const theme of ['dusk','eclipse']){
+    await page.evaluate(theme=>localStorage.setItem('theme',theme),theme);
+    await page.reload();
+    await expect(page.locator('#theme')).toBeDisabled();
     await page.locator('#account').click();
     await expect(page.locator('#google-auth')).toBeInViewport();
     await expect(page.locator('#auth-submit')).toBeInViewport();
