@@ -20,12 +20,7 @@ function renderQuotaMeter() {
     meter=document.createElement('span');meter.id='host-quota-meter';
     meter.className='host-quota-meter';
   }
-  const importButton=document.getElementById('btn-import');
-  const target=importButton?.parentElement||document.querySelector('.host-header-actions');
-  if(target){
-    if(importButton&&meter.previousElementSibling!==importButton)importButton.after(meter);
-    else if(!importButton&&meter.parentElement!==target)target.append(meter);
-  }
+  if(!meter.isConnected)providerFeedback.append(meter);
   const renderBar=(label,percent,title)=>{
     meter.replaceChildren();
     const track=document.createElement('span');track.className='quota-meter-track';track.setAttribute('role','progressbar');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(percent));track.setAttribute('aria-label',label);
@@ -52,7 +47,6 @@ function setEntitlements(rights = {tier:'free',capabilities:{}}) {
     ['host-consistency','consistency','Check consistency','Pro'],
     ['host-export-settings','exportSelection','Choose exported chapters','Pro'],
     ['host-custom-prompt','customPrompt','Edit prompt','Teams'],
-    ['host-prompt-button','customPrompt','Edit prompt','Teams'],
     ['host-workflow','workflow','Review workflow','Teams'],
     ['host-ruby','rubyEdit','Ruby text','Pro'],
     ['host-selection-ruby','rubyEdit','Ruby','Pro'],
@@ -78,6 +72,10 @@ function setAccess(role = 'owner') {
   });
   const status = document.getElementById('key-status');
   if (!canEdit) { status.textContent = 'Viewer access - read only'; status.className = 'key-status'; }
+  providerDisclosure.details.hidden = !canEdit;
+  workflowAction.hidden = !canEdit || !cloudProject;
+  updateProviderSummary();
+  renderChapterActions();
 }
 let needsReview = {};
 let unfinished = {}, deletedChapters = [];
@@ -97,6 +95,7 @@ function emit(force = false) {
   const encoded = JSON.stringify(state);
   if (force || encoded !== lastSnapshot || lastBusy !== busy) {
     lastSnapshot = encoded; lastBusy = busy;
+    renderChapterActions();
     send('editor:state', { snapshot: state, busy });
   }
 }
@@ -196,13 +195,28 @@ keyLabel.htmlFor='api-key'; modelLabel.htmlFor='model-select'; keyStatus.setAttr
 const providerField = (className, label, control) => {
   const field=document.createElement('div'); field.className=`provider-field ${className}`; field.append(label,control); return field;
 };
-const providerDisclosure = makeDisclosure('AI provider & model', 'provider-disclosure');
+const providerDisclosure = makeDisclosure('Model settings', 'provider-disclosure');
+const providerSummary = providerDisclosure.details.querySelector('summary');
+const modelSummary = document.createElement('span');
+modelSummary.className = 'model-summary';
+providerSummary.append(modelSummary);
 const keyGuide = document.createElement('a'); keyGuide.className='api-key-guide'; keyGuide.href='/guides/api-keys.html'; keyGuide.target='_blank'; keyGuide.rel='noopener'; keyGuide.textContent='Get an API key ↗';
 const providerFeedback=document.createElement('div'); providerFeedback.className='provider-feedback'; providerFeedback.append(keyStatus,keyGuide);
 const providerControls=document.createElement('div'); providerControls.className='provider-controls';
 providerControls.append(providerField('provider-key-field',keyLabel,keyInputWrap),providerField('provider-model-field',modelLabel,modelPicker),providerFeedback);
 providerDisclosure.content.append(providerControls);
-keyBar.append(providerDisclosure.details);
+function updateProviderSummary() {
+  const model = document.getElementById('model-select');
+  modelSummary.textContent = model.value ? model.selectedOptions[0]?.textContent : '';
+  const blocked = canEdit && !isReady();
+  providerDisclosure.details.classList.toggle('needs-setup', blocked);
+  if (blocked) translateButton.title = `${keyStatus.textContent}. Open Model settings.`;
+  else translateButton.removeAttribute('title');
+  providerSummary.title = `${blocked ? keyStatus.textContent : modelSummary.textContent || 'Model settings'} (Alt+Shift+M)`;
+  providerSummary.setAttribute('aria-label', blocked ? `Model settings: ${keyStatus.textContent}` : `Model settings${modelSummary.textContent ? `: ${modelSummary.textContent}` : ''}`);
+}
+const originalOnKeyInput = onKeyInput;
+onKeyInput = function() { originalOnKeyInput(); updateProviderSummary(); };
 
 // Yomitan reads ordinary selectable page text, so the source pane remains real
 // Japanese DOM text rather than a canvas or custom rendering surface.
@@ -214,14 +228,14 @@ const editorMenu = document.createElement('div'); editorMenu.className = 'host-m
 const menuButton = document.createElement('button'); menuButton.id = 'host-menu'; menuButton.className = 'host-menu-button'; menuButton.type = 'button'; menuButton.setAttribute('aria-label','Open project navigation'); menuButton.setAttribute('aria-expanded','false');
 for (let i=0;i<3;i++) menuButton.append(document.createElement('i'));
 const navigationMenu = document.createElement('div'); navigationMenu.id = 'host-menu-popover'; navigationMenu.className = 'host-menu-popover'; navigationMenu.hidden = true;
-const navigationAction = (id,label,action) => { const button=document.createElement('button'); button.id=id; button.type='button'; button.textContent=label; button.onclick=()=>{navigationMenu.hidden=true;menuButton.setAttribute('aria-expanded','false');send('editor:action',{action});}; return button; };
-navigationMenu.append(navigationAction('host-library','Back to library','library'),navigationAction('host-save','Save now','save'),navigationAction('host-backup','Export project','backup'));
+const navigationAction = (id,label,action) => { const button=document.createElement('button'); button.id=id; button.type='button'; button.textContent=label; button.onclick=()=>{closePopover(menuButton,navigationMenu,navigationMenu.contains(document.activeElement));send('editor:action',{action});}; return button; };
+navigationMenu.append(navigationAction('host-library','Back to library','library'),navigationAction('host-save','Save now','save'),navigationAction('host-backup','Project backup','backup'));
 editorMenu.append(menuButton,navigationMenu);
 
 const toolsWrap=document.createElement('div');toolsWrap.className='host-tools-wrap';
 const toolMenu=document.createElement('div');toolMenu.id='host-tools-popover';toolMenu.className='host-menu-popover';toolMenu.hidden=true;
-const closeToolMenu=()=>{toolMenu.hidden=true;dictionaryButton.setAttribute('aria-expanded','false');};
-const menuAction = (id,label,action) => { const button=document.createElement('button'); button.id=id; button.type='button'; button.textContent=label; button.onclick=()=>{closeToolMenu();send('editor:action',{action});}; return button; };
+const closeToolMenu=()=>closePopover(dictionaryButton, toolMenu, toolMenu.contains(document.activeElement));
+const menuAction = (id,label,action) => localMenuAction(id,label,()=>send('editor:action',{action}));
 const localMenuAction = (id,label,action) => { const button=document.createElement('button'); button.id=id; button.type='button'; button.textContent=label; button.onclick=()=>{closeToolMenu();action();}; return button; };
 const spellcheckAction=localMenuAction('host-spellcheck','',()=>{
   spellcheckEnabled = !spellcheckEnabled; document.getElementById('tl-out').spellcheck = spellcheckEnabled; updateSpellcheckAction(); emit();
@@ -262,17 +276,36 @@ keyBar.prepend(editorMenu,editorIdentity);
 const legacyHeader = document.querySelector('header');
 const headerActions = document.createElement('div'); headerActions.className='host-header-actions';
 const glossaryButton = legacyHeader?.querySelector('.glossary-toggle'); const themeButton = document.getElementById('theme-btn');
-const dictionaryButton=document.createElement('button');dictionaryButton.id='host-tools';dictionaryButton.type='button';dictionaryButton.className='dictionary-toggle';dictionaryButton.setAttribute('aria-label','Open editor tools and dictionary');dictionaryButton.title='Editor tools and dictionary';dictionaryButton.setAttribute('aria-haspopup','menu');dictionaryButton.setAttribute('aria-expanded','false');dictionaryButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H4z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H14v17a3 3 0 0 1 3-3h3z"/></svg>';dictionaryButton.onclick=e=>{e.stopPropagation();toolMenu.hidden=!toolMenu.hidden;dictionaryButton.setAttribute('aria-expanded',String(!toolMenu.hidden));};
+function makePopoverButton(id, label, panel) {
+  const trigger = document.createElement('button');
+  trigger.id = id; trigger.type = 'button'; trigger.className = 'btn workspace-button'; trigger.textContent = label;
+  trigger.setAttribute('aria-controls',panel.id);
+  trigger.setAttribute('aria-expanded','false');
+  trigger.onclick = () => togglePopover(trigger,panel);
+  return trigger;
+}
+const dictionaryButton=makePopoverButton('host-tools','Tools',toolMenu);
 toolsWrap.append(dictionaryButton,toolMenu);
-headerActions.append(saveStatus);
-headerActions.append(toolsWrap);
-const feedbackButton = document.createElement('button');
-feedbackButton.id = 'host-feedback'; feedbackButton.type = 'button'; feedbackButton.className = 'btn'; feedbackButton.textContent = 'Feedback';
-feedbackButton.onclick = () => send('editor:action', {action:'feedback'});
-headerActions.append(feedbackButton);
-if (glossaryButton) headerActions.append(glossaryButton);
-if (themeButton) headerActions.append(themeButton);
-keyBar.append(headerActions);
+headerActions.append(saveStatus, toolsWrap);
+navigationMenu.append(navigationAction('host-feedback','Feedback','feedback'));
+if (themeButton) {
+  const themeAction = document.createElement('button');
+  themeAction.type='button';
+  themeAction.textContent='Switch theme';
+  themeAction.onclick=()=>{themeButton.click();closePopover(menuButton,navigationMenu,true);};
+  navigationMenu.append(themeAction);
+  themeButton.hidden=true;
+}
+if (glossaryButton) {
+  glossaryButton.setAttribute('aria-controls','glossary-bar');
+  glossaryButton.setAttribute('aria-expanded',String(!document.getElementById('glossary-bar').classList.contains('collapsed')));
+  glossaryButton.addEventListener('click',()=>glossaryButton.setAttribute('aria-expanded',String(glossaryButton.classList.contains('active'))));
+  headerActions.append(glossaryButton);
+}
+const setupAndTools = document.createElement('div');
+setupAndTools.className = 'workspace-header-controls';
+setupAndTools.append(providerDisclosure.details, headerActions);
+keyBar.append(setupAndTools);
 
 // Search results stay navigable after the host's review dialog is dismissed.
 const translationActions = document.querySelector('.pane:not(.pane-left) .pane-lbl .acts');
@@ -308,7 +341,10 @@ window.addEventListener('storage',event=>{
   }
 });
 document.querySelector('.panes').append(linkedScrollButton);
-document.addEventListener('dusk:chapter', () => linkedScroll.reset());
+document.addEventListener('dusk:chapter', () => {
+  linkedScroll.reset();
+  renderChapterActions();
+});
 const findNavigator = document.createElement('div'); findNavigator.id='host-find-navigator'; findNavigator.className='find-navigator'; findNavigator.hidden=true;
 const findPrevious = document.createElement('button'); findPrevious.type='button'; findPrevious.className='btn sm'; findPrevious.textContent='←'; findPrevious.setAttribute('aria-label','Previous search match');
 const findPosition = document.createElement('output'); findPosition.setAttribute('aria-live','polite');
@@ -326,41 +362,197 @@ function updateFindNavigator({ position, total, reviewAction = 'findReview', rev
   findReview.dataset.reviewAction=reviewAction; findReview.textContent=reviewLabel;
   if (hasNavigation) findPosition.value=`${position} of ${total}`;
 }
-const toolDisclosure = makeDisclosure('Translation tools', 'tool-disclosure');
-const controls = document.querySelector('.controls'); controls.before(toolDisclosure.details); toolDisclosure.content.append(controls);
-const promptButton=menuAction('host-prompt-button','Edit prompt','customPrompt');promptButton.className='btn sm';
-controls.insertBefore(promptButton,document.getElementById('btn-export'));
-document.getElementById('btn-export').onclick=()=>send('editor:action',{action:'exportTxt'});
+const controls = document.querySelector('.controls');
+const chapterNavigation = document.createElement('div'); chapterNavigation.className='workspace-chapter-nav';
+const translateActions = document.createElement('div'); translateActions.className='workspace-primary-actions';
+const fileActions = document.createElement('div'); fileActions.className='workspace-file-actions';
+const previousChapter = document.getElementById('btn-prev');
+const nextChapter = document.getElementById('btn-next');
+previousChapter.textContent='←';
+nextChapter.textContent='→';
+chapterNavigation.setAttribute('role','group');
+chapterNavigation.setAttribute('aria-label','Chapter navigation');
+chapterNavigation.append(previousChapter,nextChapter);
+const translateButton = document.getElementById('btn-tl');
+translateActions.append(translateButton,document.getElementById('btn-abort'));
+const exportText = document.getElementById('btn-export');
+exportText.textContent='Translation TXT';
+exportText.onclick=()=>send('editor:action',{action:'exportTxt'});
+const exportEpub = document.getElementById('btn-epub-export');
+exportEpub.textContent='Translation EPUB';
+const exportPanel = document.createElement('div'); exportPanel.id='host-export-panel'; exportPanel.className='host-menu-popover'; exportPanel.hidden=true;
+const exportTrigger = makePopoverButton('host-exports','Export',exportPanel);
+const exportWrap = document.createElement('div'); exportWrap.className='workspace-popover-wrap';
+exportPanel.append(exportText,exportEpub,document.getElementById('host-export-settings'),document.getElementById('host-backup'));
+exportWrap.append(exportTrigger,exportPanel);
+exportPanel.addEventListener('click',e=>{if(e.target.closest('button'))closePopover(exportTrigger,exportPanel,true);});
+const importButton = document.getElementById('btn-import');
+const sourceExport = document.getElementById('btn-src-export');
+const devLogExport = document.getElementById('btn-dev-log');
+exportPanel.append(sourceExport,devLogExport);
+toolMenu.prepend(importButton);
+importButton.addEventListener('click',closeToolMenu);
+const translationPanel = document.createElement('div'); translationPanel.id='host-translation-panel'; translationPanel.className='host-menu-popover'; translationPanel.hidden=true;
+const translationMore = makePopoverButton('host-translation-more','More',translationPanel);
+translationMore.setAttribute('aria-label','More translation actions');
+const translationWrap = document.createElement('div'); translationWrap.className='workspace-popover-wrap';
+const retryButton = document.getElementById('btn-retry');
+const clearButton = document.getElementById('btn-clear');
+clearButton.textContent='Clear translation';
+for (const copy of document.querySelectorAll('.pane-lbl button[onclick^="copy"]')) {
+  copy.setAttribute('aria-label', copy.closest('.pane-left') ? 'Copy source text' : 'Copy translation');
+}
+translationPanel.append(retryButton,clearButton);
+translationWrap.append(translationMore,translationPanel);
+translationActions.append(translationWrap);
+translationPanel.addEventListener('click',e=>{if(e.target.closest('button'))closePopover(translationMore,translationPanel,true);});
+const commentsQuick = document.createElement('button');
+commentsQuick.type='button';commentsQuick.className='btn workspace-button';commentsQuick.id='host-chapter-comments';
+commentsQuick.textContent='Comments';commentsQuick.hidden=true;
+commentsQuick.onclick=()=>document.getElementById('host-comments')?.click();
+fileActions.append(commentsQuick,exportWrap);
+controls.prepend(chapterNavigation,translateActions);
+controls.append(fileActions);
+
 const chapterDisclosure = makeDisclosure('Chapter list', 'chapter-disclosure');
 const chapterSidebar = document.querySelector('.sidebar'); chapterSidebar.before(chapterDisclosure.details); chapterDisclosure.content.append(chapterSidebar);
 const editorLayout = document.querySelector('.layout');
 const editorMain = editorLayout.querySelector(':scope > div'); editorMain.classList.add('editor-main');
 const mobileQuery = matchMedia('(max-width: 850px)');
-const disclosures = [providerDisclosure.details, toolDisclosure.details, chapterDisclosure.details];
-const syncDisclosures = event => {
-  disclosures.forEach(details => { details.open = !event.matches; });
-  if(event.matches){
-    providerDisclosure.content.append(providerControls);
-    editorLayout.insertBefore(providerDisclosure.details,chapterDisclosure.details);
-  }else{
-    keyBar.insertBefore(providerDisclosure.details,headerActions);
-    keyBar.insertBefore(providerControls,providerDisclosure.details);
+const syncChapterDisclosure = event => { chapterDisclosure.details.open = !event.matches; };
+syncChapterDisclosure(mobileQuery); mobileQuery.addEventListener('change',syncChapterDisclosure);
+
+function closePopover(trigger, panel, restoreFocus = false) {
+  if (panel.hidden) return;
+  panel.hidden = true;
+  panel.style.maxHeight='';
+  trigger.setAttribute('aria-expanded','false');
+  if (restoreFocus) trigger.focus();
+}
+const popovers = [[menuButton,navigationMenu],[dictionaryButton,toolMenu],[exportTrigger,exportPanel],[translationMore,translationPanel]];
+function closePopovers(restoreFocus = false) {
+  for (const [trigger,panel] of popovers) closePopover(trigger,panel,restoreFocus);
+}
+menuButton.setAttribute('aria-controls',navigationMenu.id);
+function togglePopover(trigger,panel) {
+  const opening = panel.hidden;
+  closePopovers();
+  if (!opening) return;
+  providerDisclosure.details.open=false;
+  panel.hidden=false;
+  const anchor=trigger.getBoundingClientRect();
+  const below=innerHeight-anchor.bottom-12, above=anchor.top-12;
+  const placeAbove=below<panel.offsetHeight && above>below;
+  panel.style.maxHeight=`${Math.max(48,placeAbove ? above : below)}px`;
+  panel.style.left=`${Math.max(8,Math.min(anchor.right-panel.offsetWidth,innerWidth-panel.offsetWidth-8))}px`;
+  panel.style.top=`${placeAbove ? anchor.top-panel.offsetHeight-5 : anchor.bottom+5}px`;
+  trigger.setAttribute('aria-expanded','true');
+}
+menuButton.onclick = () => togglePopover(menuButton,navigationMenu);
+window.addEventListener('resize',()=>closePopovers());
+providerDisclosure.details.addEventListener('toggle',()=>{
+  if (!providerDisclosure.details.open) return;
+  closePopovers();
+  providerDisclosure.details.style.setProperty('--provider-top',`${providerSummary.getBoundingClientRect().bottom+7}px`);
+});
+document.addEventListener('click',event=>{
+  for (const [trigger,panel] of popovers) {
+    if (!trigger.contains(event.target) && !panel.contains(event.target)) closePopover(trigger,panel);
   }
-};
-syncDisclosures(mobileQuery); mobileQuery.addEventListener('change', syncDisclosures);
-disclosures.forEach(details => details.addEventListener('toggle', () => {
-  if (mobileQuery.matches && details.open) disclosures.filter(other => other !== details).forEach(other => { other.open=false; });
-}));
-menuButton.onclick = e => { e.stopPropagation(); navigationMenu.hidden=!navigationMenu.hidden; menuButton.setAttribute('aria-expanded',String(!navigationMenu.hidden)); };
-document.addEventListener('click',e=>{if(!editorMenu.contains(e.target)){navigationMenu.hidden=true;menuButton.setAttribute('aria-expanded','false');}if(!toolsWrap.contains(e.target))closeToolMenu();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){navigationMenu.hidden=true;menuButton.setAttribute('aria-expanded','false');closeToolMenu();}});
+  // The model importer returns the user to the key and model fields.
+  if (!event.target.closest('#model-import-dialog') && !providerDisclosure.details.contains(event.target)) {
+    providerDisclosure.details.open=false;
+  }
+});
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape' || event.defaultPrevented || document.querySelector('dialog[open]'))return;
+  closePopovers(true);
+  if(providerDisclosure.details.open){providerDisclosure.details.open=false;providerSummary.focus();}
+});
+
+const shortcuts = [
+  ['ArrowLeft','←','Previous chapter','btn-prev'],
+  ['ArrowRight','→','Next chapter','btn-next'],
+  ['KeyF','F','Find and replace','host-find-replace'],
+  ['KeyG','G','Glossary',glossaryButton],
+  ['KeyD','D','Japanese dictionary','host-dictionary'],
+  ['KeyC','C','Comments','host-comments'],
+  ['KeyP','P','Edit prompt','host-custom-prompt'],
+  ['KeyR','R','Review workflow','host-workflow'],
+  ['KeyM','M','Model settings',providerSummary],
+  ['KeyS','S','Check consistency','host-consistency'],
+  ['KeyI','I','Book images','host-images'],
+  ['KeyE','E','Export',exportTrigger],
+  ['Slash','/','Keyboard shortcuts','host-shortcuts'],
+];
+const shortcutDialog = document.createElement('dialog');
+shortcutDialog.className='model-import-dialog workspace-shortcuts';
+shortcutDialog.setAttribute('aria-labelledby','workspace-shortcut-title');
+const shortcutForm=document.createElement('form'); shortcutForm.method='dialog';
+const shortcutTitle=document.createElement('h2'); shortcutTitle.id='workspace-shortcut-title'; shortcutTitle.textContent='Keyboard shortcuts';
+const shortcutList=document.createElement('dl');
+const dismissShortcuts=document.createElement('button'); dismissShortcuts.className='btn'; dismissShortcuts.textContent='Close';
+shortcutForm.append(shortcutTitle,shortcutList,dismissShortcuts);shortcutDialog.append(shortcutForm);document.body.append(shortcutDialog);
+const shortcutHelp=localMenuAction('host-shortcuts','Keyboard shortcuts',()=>{
+  shortcutList.replaceChildren();
+  for(const [,key,label,target] of shortcuts){
+    const control=typeof target==='string'?document.getElementById(target):target;
+    if (!control || control.hidden || control.closest('.provider-disclosure[hidden]')) continue;
+    const row=document.createElement('div'), name=document.createElement('dt'), keys=document.createElement('dd');
+    const hint=document.createElement('kbd');
+    name.textContent=label;hint.textContent=`Alt + Shift + ${key}`;keys.append(hint);row.append(name,keys);shortcutList.append(row);
+  }
+  shortcutDialog.showModal();
+});
+toolMenu.append(shortcutHelp);
+shortcutDialog.addEventListener('close',()=>dictionaryButton.focus());
+
+document.addEventListener('keydown',event=>{
+  if(!readyForSave || event.defaultPrevented || event.isComposing || event.repeat || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey)return;
+  if(document.querySelector('dialog[open]') || event.target.isContentEditable || event.target.closest('input,textarea,select'))return;
+  const shortcut=shortcuts.find(([code])=>code===event.code);
+  if(!shortcut)return;
+  const target=shortcut[3],control=typeof target==='string'?document.getElementById(target):target;
+  if(!control || control.hidden || control.disabled || control.closest('.provider-disclosure[hidden]'))return;
+  event.preventDefault();
+  if (toolMenu.contains(control)) dictionaryButton.focus();
+  else if (control===exportTrigger || control===providerSummary || control===glossaryButton) control.focus();
+  control.click();
+});
+function labelShortcuts() {
+  for (const [code,,label,target] of shortcuts) {
+    const control=typeof target==='string'?document.getElementById(target):target;
+    if(!control)continue;
+    const key=code==='Slash'?'/':code.replace(/^Key/,'');
+    control.setAttribute('aria-keyshortcuts',`Alt+Shift+${key}`);
+    if(!control.title)control.title=`${label} (Alt+Shift+${key})`;
+  }
+}
+window.addEventListener('DOMContentLoaded',labelShortcuts);
+
+const failedTranslations = new Set();
+function renderChapterActions() {
+  const chapterId = novel?.chapters?.[cur]?.id;
+  const lastChapter = (novel?.chapters?.length || 0) - 1;
+  previousChapter.disabled = !chapterId || cur===0;
+  nextChapter.disabled = !chapterId || cur>=lastChapter;
+  translateButton.hidden = !canEdit || busy;
+  const retryAvailable = canEdit && chapterId && (failedTranslations.has(chapterId) || translations[chapterId]?.endsWith('…PARTIAL'));
+  const retryContainer = retryAvailable ? translationActions : translationPanel;
+  if (retryButton.parentElement !== retryContainer) {
+    const hadFocus = document.activeElement === retryButton;
+    retryContainer.insertBefore(retryButton, retryAvailable ? translationWrap : clearButton);
+    if (hadFocus && !retryAvailable) translationMore.focus();
+  }
+  translationMore.hidden=!canEdit;
+}
 
 const selectedChapters = new Set();
 let chapterSelection = false;
 const chapterMenu = document.createElement('div');
 chapterMenu.className='chapter-context-menu';chapterMenu.hidden=true;chapterMenu.setAttribute('role','menu');document.body.append(chapterMenu);
 let chapterMenuAnchor;
-function closeChapterMenu(restore=false){chapterMenu.hidden=true;if(restore)chapterMenuAnchor?.focus();}
+function closeChapterMenu(restore=false){if(chapterMenu.hidden)return;chapterMenu.hidden=true;if(restore)chapterMenuAnchor?.focus();}
 function openChapterMenu(event,row,id){
   chapterMenuAnchor=row;chapterMenu.replaceChildren();
   const ids=selectedChapters.has(id)?[...selectedChapters]:[id];
@@ -423,8 +615,13 @@ renderList = function () {
 const originalSelect = selectCh;
 const originalInitUI = initUI;
 initUI = function(){
-  const importButton=document.getElementById('btn-import');if(importButton)importButton.textContent=novel?.projectType==='web-novel'?'IMPORT SOURCE TXT':'IMPORT TXT';
-  if(novel?.chapters?.length){originalInitUI();document.getElementById('btn-epub-export').disabled=!epubZip&&novel.projectType!=='web-novel';return;}
+  const importButton=document.getElementById('btn-import');if(importButton)importButton.textContent=novel?.projectType==='web-novel'?'Import source TXT':'Import translation TXT';
+  if(novel?.chapters?.length){
+    originalInitUI();
+    exportEpub.disabled=!epubZip && novel.projectType!=='web-novel';
+    renderChapterActions();
+    return;
+  }
   renderList();document.getElementById('empty-state').style.display='grid';document.getElementById('panes').style.display='none';
   const empty=document.getElementById('empty-state');empty.querySelector('#empty-text').textContent='This Web Novel has no chapters yet. Paste source text into a new chapter or import any TXT file.';
   const add=document.getElementById('load-btn'),source=document.getElementById('load-json-btn');add.disabled=!canEdit;source.disabled=!canEdit;add.onclick=()=>send('editor:action',{action:'chapters'});source.onclick=()=>document.getElementById('ti').click();
@@ -433,7 +630,12 @@ initUI = function(){
 };
 selectCh = function(i) { if (busy || preparingTranslation) return; clearSearchHighlights(); originalSelect(i); document.dispatchEvent(new Event('dusk:chapter')); emit(); };
 const originalClear = clearTl;
-clearTl = function() { if (!canEdit || busy) return; originalClear(); emit(); };
+clearTl = function() {
+  if (!canEdit || busy || preparingTranslation) return;
+  failedTranslations.delete(novel?.chapters?.[cur]?.id);
+  originalClear();
+  emit();
+};
 const originalImport = importTXT;
 importTXT = async function(e) {
   if(novel?.projectType==='web-novel'){
@@ -483,9 +685,10 @@ translateOpenRouter=async function(...args){await checkTranslationLease();return
 const originalAIStudio=translateAIStudio;
 translateAIStudio=async function(...args){await checkTranslationLease();return originalAIStudio(...args);};
 translateCurrent = async function(options) {
-  if (!canEdit || busy || preparingTranslation || !novel || !isReady()) return;
+  if (!canEdit || busy || preparingTranslation || !novel?.chapters?.[cur] || !isReady()) return;
   preparingTranslation=true;
   const chapterId=novel.chapters[cur].id;
+  failedTranslations.delete(chapterId);
   const attemptId=crypto.randomUUID();
   let heartbeat,completed=false;
   const out = document.getElementById('tl-out'); out.contentEditable = 'false';
@@ -502,7 +705,10 @@ translateCurrent = async function(options) {
     if(activeAttempt && !activeAttempt.unlimited && !completed)requestLaunch('release',{attemptId,chapterId}).catch(()=>{});
   } finally {
     clearInterval(heartbeat);activeAttempt=null;preparingTranslation=false;
-    if (!busy) out.contentEditable = 'true';emit();
+    if (!completed) failedTranslations.add(chapterId);
+    if (!busy) out.contentEditable = 'true';
+    renderChapterActions();
+    emit();
   }
 };
 abortTranslation = function() {
@@ -668,7 +874,7 @@ window.addEventListener('message', async e => {
   projectId = e.data.project.id;
   try {
     const p = e.data.project;
-    cloudProject=p.owner!=='guest';setEntitlements(p.entitlements);
+    cloudProject=p.storage!=='local' && p.owner!=='guest';setEntitlements(p.entitlements);
     setAccess(p.accessRole);
     projectTitle.textContent = p.title;
     projectTitle.title = p.title;

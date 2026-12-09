@@ -51,17 +51,28 @@ async function selectTestModel(editor) {
     onKeyInput();
   });
 }
-async function editorAction(page,id) {const editor=page.frameLocator('#editor'),navigationActions=new Set(['#host-library','#host-save','#host-backup']);await editor.locator(navigationActions.has(id) ? '#host-menu' : '#host-tools').click();await editor.locator(id).click();}
+async function editorAction(page,id) {
+  const editor=page.frameLocator('#editor');
+  const navigation=['#host-library','#host-save'];
+  const exports=['#btn-export','#btn-epub-export','#host-backup','#host-export-settings'];
+  const trigger=navigation.includes(id)?'#host-menu':exports.includes(id)?'#host-exports':'#host-tools';
+  await editor.locator(trigger).click();
+  await editor.locator(id).click();
+}
+async function openModelSettings(editor) {
+  const summary=editor.locator('.provider-disclosure summary');
+  if (!await editor.locator('#api-key').isVisible()) await summary.click();
+}
 async function leave(page) {await editorAction(page,'#host-library');await expect(page.locator('#library')).toBeVisible();await expect(page).toHaveURL(/\/home$/);}
 test('community guests can save a custom prompt without a paid account',async({page})=>{
   await create(page,'Community prompts');
-  await page.frameLocator('#editor').locator('#host-prompt-button').click();
+  await editorAction(page,'#host-custom-prompt');
   await expect(page.locator('#prompt-dialog')).toBeVisible();
   await page.locator('[name="prompt-scope"][value="personal"]').check();
   await page.locator('#prompt-text').fill('Translate precisely and preserve dialogue attribution.');
   await page.locator('#prompt-form button[type="submit"]').click();
   await expect(page.locator('#prompt-dialog')).toBeHidden();
-  await page.frameLocator('#editor').locator('#host-prompt-button').click();
+  await editorAction(page,'#host-custom-prompt');
   await expect(page.locator('#prompt-text')).toHaveValue('Translate precisely and preserve dialogue attribution.');
 });
 test('saves manual edits, glossary, current chapter; keys never persist',async({page})=>{
@@ -70,7 +81,7 @@ test('saves manual edits, glossary, current chapter; keys never persist',async({
   await editor.locator('#tl-out').fill('My edited translation');
   await editor.getByRole('button',{name:'Glossary',exact:true}).click();
   await editor.locator('#glossary').fill('名前 = Name');
-  await editor.locator('#api-key').fill('AIzaTEST_SECRET_DO_NOT_STORE_12345');
+  await openModelSettings(editor);await editor.locator('#api-key').fill('AIzaTEST_SECRET_DO_NOT_STORE_12345');
   await editor.locator('#btn-next').click();
   await expect(editor.locator('#src-txt')).toContainText('Chapter two');
   await expect(page.locator('#save-status')).toHaveText('Saved on this device');
@@ -260,7 +271,7 @@ test('empty Web Novel projects accept pasted chapters and preserve stable chapte
 });
 test('empty Web Novel toolbar imports any TXT file as source, not translated output',async({page})=>{
   await page.goto('/');await page.getByRole('button',{name:'+ New project'}).click();await page.getByLabel('Start an empty Web Novel').check();await page.locator('#new-title').fill('TXT source');await page.getByRole('button',{name:'Create project',exact:true}).click();
-  const editor=page.frameLocator('#editor');await expect(editor.locator('#btn-import')).toHaveText('IMPORT SOURCE TXT');
+  const editor=page.frameLocator('#editor');await expect(editor.locator('#btn-import')).toHaveText('Import source TXT');
   await editor.locator('#ti').setInputFiles({name:'anything-from-a-friend.txt',mimeType:'text/plain',buffer:Buffer.from('貼り付けた原文です。')});
   await expect(page.locator('#chapters-dialog')).toBeVisible();await expect(page.locator('.chapter-manager-fields input')).toHaveValue('anything-from-a-friend');await expect(page.locator('.chapter-manager-fields textarea')).toHaveValue('貼り付けた原文です。');await page.locator('#chapters-save').click();
   await expect(editor.locator('#src-txt')).toHaveText('貼り付けた原文です。');
@@ -277,8 +288,7 @@ test('editor logo returns to the outer library without nesting apps or retaining
     await expect(page).toHaveURL(/\/home$/);
     await expect(page.locator('#library')).toBeVisible();
     await expect.poll(()=>page.evaluate(async()=> (await navigator.locks.query()).held.filter(lock=>lock.name.startsWith('dusk-project-')).length)).toBe(0);
-    // The welcome cutscene has its own unloaded iframe, separate from the editor.
-    await expect(page.locator('iframe')).toHaveCount(2);
+    await expect(page.locator('iframe')).toHaveCount(1);
     await expect(page.frameLocator('#editor').locator('#editor')).toHaveCount(0);
   }
   for(const name of ['Logo first','Logo second','Logo third']){
@@ -350,7 +360,7 @@ test('original EPUB survives reload and can export translated chapters',async({p
   await create(page,'EPUB test',{name:'book.epub',mimeType:'application/epub+zip',buffer:await zip.generateAsync({type:'nodebuffer'})});
   const editor=page.frameLocator('#editor');await editor.locator('#tl-out').fill('An original test translation.');
   await expect(page.locator('#save-status')).toHaveText('Saved on this device');await page.reload();await page.locator('.project-card').first().click();
-  await expect(editor.locator('#btn-epub-export')).toBeEnabled();const pending=page.waitForEvent('download');await editor.locator('#btn-epub-export').click();const download=await pending;
+  await expect(editor.locator('#btn-epub-export')).toBeEnabled();const pending=page.waitForEvent('download');await editorAction(page,'#btn-epub-export');const download=await pending;
   const {readFile}=await import('node:fs/promises');const output=await JSZip.loadAsync(await readFile(await download.path()));
   expect(await output.file('OEBPS/one.xhtml').async('string')).toContain('An original test translation.');
   await leave(page);const card=page.locator('.project-card').first();await card.hover();
@@ -371,13 +381,26 @@ test('built-in EPUB reader opens chapters and supports accessible font controls'
   await page.locator('.project-card').first().hover();await page.getByRole('button',{name:'Read original',exact:true}).click();
   await expect(page.locator('#reader')).toBeVisible();await expect(page.locator('#reader-title')).toHaveText('Built-in reader test');
   await expect(page.locator('#reader-content')).toContainText('Japanese reader text.');await expect(page.locator('#reader-content img')).toHaveAttribute('alt','Chapter illustration');await expect(page.locator('#reader-chapters button')).toHaveCount(2);
+  await expect(page.locator('#reader-chapters [aria-current="page"]')).toContainText('First chapter');
+  await expect(page.locator('#reader-content')).not.toContainText('First chapter');
   await expect(page.locator('#reader-theme')).toHaveAttribute('aria-label','Use dark theme');
   await page.locator('#reader-theme').click();await expect(page.locator('body')).toHaveClass(/eclipse/);await expect(page.locator('#reader-theme')).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('#theme')).toHaveAttribute('aria-pressed','true');
   const initial=await page.locator('#reader-page').evaluate(el=>({font:getComputedStyle(el).getPropertyValue('--reader-font-size'),image:getComputedStyle(el).getPropertyValue('--reader-image-max')}));
   await page.locator('#reader-font-up').click();const increased=await page.locator('#reader-page').evaluate(el=>({font:getComputedStyle(el).getPropertyValue('--reader-font-size'),image:getComputedStyle(el).getPropertyValue('--reader-image-max')}));expect(increased.font).not.toBe(initial.font);expect(increased.image).not.toBe(initial.image);
   await page.locator('#reader-chapters button').nth(1).click();await expect(page.locator('#reader-content')).toContainText('Another paragraph.');
+  await expect(page.locator('#reader-chapters [aria-current="page"]')).toContainText('Second chapter');
+  await expect(page.locator('#reader-page')).toBeFocused();
   await page.locator('#reader-page').focus();await page.keyboard.press('0');await expect(page.locator('#reader-font-value')).toHaveText('20 px');
+  await page.setViewportSize({width:320,height:568});
+  const readerToolbar = page.locator('.reader-header');
+  await expect(readerToolbar.getByRole('button',{name:'Open another EPUB'})).toBeInViewport();
+  await expect(readerToolbar.getByRole('button',{name:'Open editor'})).toBeInViewport();
+  const [themeButton, editorButton] = await Promise.all([
+    page.locator('#reader-theme').boundingBox(), page.locator('#reader-editor').boundingBox(),
+  ]);
+  expect(themeButton.x + themeButton.width).toBeLessThanOrEqual(editorButton.x);
+
   await page.locator('#reader-back').click();await expect(page.locator('#library')).toBeVisible();await expect(page.locator('body')).toHaveClass(/eclipse/);
   await page.reload();await expect(page.locator('body')).toHaveClass(/eclipse/);await expect(page.locator('#reader-theme')).toHaveAttribute('aria-pressed','true');
 });
@@ -422,7 +445,7 @@ test('storage details use one compact lower-right tooltip',async({page})=>{
 });
 test('mobile editor collapses controls and gives source and translation equal scroll areas',async({page})=>{
   await page.setViewportSize({width:390,height:844});await create(page,'Mobile editor');const editor=page.frameLocator('#editor');
-  await expect(editor.locator('.provider-disclosure')).not.toHaveAttribute('open','');await expect(editor.locator('.tool-disclosure')).not.toHaveAttribute('open','');await expect(editor.locator('.chapter-disclosure')).not.toHaveAttribute('open','');
+  await expect(editor.locator('.provider-disclosure')).not.toHaveAttribute('open','');await expect(editor.locator('.chapter-disclosure')).not.toHaveAttribute('open','');
   const source=await editor.locator('.pane-left').boundingBox(),translation=await editor.locator('.pane:not(.pane-left)').boundingBox();
   expect(translation.y).toBeGreaterThan(source.y);expect(Math.abs(source.height-translation.height)).toBeLessThanOrEqual(2);
   await expect(editor.locator('#src-txt')).toHaveCSS('overflow-y','auto');await expect(editor.locator('#tl-out')).toHaveCSS('overflow-y','auto');
@@ -432,16 +455,25 @@ test('mobile editor collapses controls and gives source and translation equal sc
   const provider=await editor.locator('.provider-disclosure .mobile-disclosure-content').boundingBox(),keyField=await editor.locator('.provider-key-field').boundingBox(),modelField=await editor.locator('.provider-model-field').boundingBox();
   expect(modelField.y).toBeGreaterThan(keyField.y+keyField.height);expect(keyField.width).toBeLessThanOrEqual(provider.width);expect(modelField.width).toBeLessThanOrEqual(provider.width);
   await editor.locator('.provider-disclosure summary').click();
-  const providerSummary=await editor.locator('.provider-disclosure summary').boundingBox(),chapterSummary=await editor.locator('.chapter-disclosure summary').boundingBox(),toolSummary=await editor.locator('.tool-disclosure summary').boundingBox(),keyBar=await editor.locator('.key-bar').boundingBox();
-  expect(providerSummary.x).toBe(chapterSummary.x);expect(providerSummary.width).toBe(chapterSummary.width);expect(providerSummary.width).toBe(toolSummary.width);expect(Math.abs(providerSummary.y-(keyBar.y+keyBar.height))).toBeLessThanOrEqual(1);
-  await editor.locator('.tool-disclosure summary').click();await expect(editor.locator('#btn-tl')).toBeVisible();await expect(editor.locator('.provider-disclosure')).not.toHaveAttribute('open','');
+  await expect(editor.locator('.chapter-disclosure summary')).toBeVisible();
+  await expect(editor.locator('#btn-tl')).toBeVisible();
+  await expect(editor.locator('#btn-prev')).toBeVisible();
+  await expect(editor.locator('#btn-next')).toBeVisible();
+  await expect(editor.locator('#host-exports')).toBeVisible();
+  await expect(editor.locator('.provider-disclosure')).not.toHaveAttribute('open','');
   await page.screenshot({path:'/tmp/dusktranslate-mobile-editor.png',fullPage:true,animations:'disabled'});
 });
-test('desktop AI provider bar keeps key, model and help aligned',async({page})=>{
+test('desktop model settings keep the key tucked away and align the form',async({page})=>{
   await page.setViewportSize({width:1600,height:900});await create(page,'Provider layout');const editor=page.frameLocator('#editor');
   await expect(editor.locator('#style-sel')).toHaveCount(0);
-  const bar=await editor.locator('.key-bar').boundingBox(),keyControl=await editor.locator('.key-input-wrap').boundingBox(),modelControl=await editor.locator('.model-picker').boundingBox();
-  expect(Math.abs(keyControl.y-modelControl.y)).toBeLessThanOrEqual(2);expect(keyControl.x+keyControl.width).toBeLessThanOrEqual(modelControl.x);expect(Math.abs(keyControl.width-modelControl.width)).toBeLessThanOrEqual(1);expect(modelControl.width).toBeLessThanOrEqual(310);expect(bar.height).toBeLessThanOrEqual(70);
+  await expect(editor.locator('#api-key')).toBeHidden();
+  await openModelSettings(editor);
+  const bar=await editor.locator('.key-bar').boundingBox();
+  const keyControl=await editor.locator('.key-input-wrap').boundingBox();
+  const modelControl=await editor.locator('.model-picker').boundingBox();
+  expect(modelControl.y).toBeGreaterThan(keyControl.y+keyControl.height);
+  expect(Math.abs(keyControl.x-modelControl.x)).toBeLessThanOrEqual(1);
+  expect(bar.height).toBeLessThanOrEqual(70);
   expect(await editor.locator('.key-bar').evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   expect(await editor.locator('.key-bar').evaluate(element=>getComputedStyle(element,'::after').content)).toBe('none');
   await editor.locator('#api-key').focus();await expect(editor.locator('#api-key')).toHaveCSS('outline-width','1px');
@@ -454,12 +486,14 @@ test('translation actions stay visible while the editor pane scrolls',async({pag
   await expect(label).toHaveCSS('position','sticky');
   const paneBox=await pane.boundingBox(),labelBox=await label.boundingBox();
   expect(labelBox.y).toBeGreaterThanOrEqual(paneBox.y);expect(labelBox.y).toBeLessThanOrEqual(paneBox.y+25);
+  await expect(editor.locator('#btn-retry')).toBeHidden();
+  await editor.locator('#host-translation-more').click();
   await expect(editor.locator('#btn-retry')).toBeVisible();
 });
 test('AI Studio key formats enable the live model importer',async({page})=>{
   await create(page,'AI Studio key formats');const editor=page.frameLocator('#editor');
   for(const key of ['AIzaFAKE_TEST_KEY_123456789012345','AQ.TEST_AUTHORIZATION_KEY_123456789']){
-    await editor.locator('#api-key').fill(key);await expect(editor.locator('#key-status')).toContainText('Import models');await expect(editor.locator('#model-import')).toBeEnabled();await expect(editor.locator('#btn-tl')).toBeDisabled();
+    await openModelSettings(editor);await editor.locator('#api-key').fill(key);await expect(editor.locator('#key-status')).toContainText('Import models');await expect(editor.locator('#model-import')).toBeEnabled();await expect(editor.locator('#btn-tl')).toBeDisabled();
   }
 });
 test('chapter chunking keeps requests at 5000 characters and preserves source text',async({page})=>{
@@ -485,7 +519,7 @@ test('long chapters are translated sequentially in bounded requests',async({page
   });
   const longChapter={chapters:[{id:'p-long',text:'あ'.repeat(5001),jp_char_count:5001}]};
   await create(page,'Chunked request',{name:'long.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(longChapter))});
-  const editor=page.frameLocator('#editor');await selectTestModel(editor);await editor.locator('#api-key').fill('AQ.TEST_AUTHORIZATION_KEY_123456789');
+  const editor=page.frameLocator('#editor');await selectTestModel(editor);await openModelSettings(editor);await editor.locator('#api-key').fill('AQ.TEST_AUTHORIZATION_KEY_123456789');
   await editor.locator('#btn-tl').click();await expect(editor.locator('#tl-out')).toContainText('part 1');await expect(editor.locator('#tl-out')).toContainText('part 2');
   const sources=requests.map(promptTarget);
   expect(requests).toHaveLength(2);expect(sources.every(source=>source.length<=5000)).toBe(true);
@@ -503,15 +537,16 @@ test('model importer fetches live provider models and filters OpenRouter free mo
     {id:'free/image-model:free',name:'Free image model',pricing:{prompt:'0',completion:'0'},architecture:{output_modalities:['image']}}
   ]})}));
   await create(page,'Live catalog');const editor=page.frameLocator('#editor');
-  await editor.locator('#api-key').fill('AQ.TEST_AUTHORIZATION_KEY_123456789');
+  await openModelSettings(editor);await editor.locator('#api-key').fill('AQ.TEST_AUTHORIZATION_KEY_123456789');
   await editor.locator('#model-import').click();await expect(editor.locator('#model-import-dialog')).toBeVisible();await editor.locator('#import-free-models').click();
   await expect(editor.locator('#model-select')).toHaveValue('ai|gemini-live');await expect(editor.locator('#model-select option')).toHaveCount(1);await expect(editor.locator('#btn-tl')).toBeEnabled();
   await editor.getByRole('button',{name:'Close',exact:true}).click();
-  await editor.locator('#api-key').fill('sk-or-v1-TEST_AUTHORIZATION_KEY_123456789');
+  await openModelSettings(editor);await editor.locator('#api-key').fill('sk-or-v1-TEST_AUTHORIZATION_KEY_123456789');
   await editor.locator('#model-import').click();await editor.locator('#import-free-models').click();
   await expect(editor.locator('#model-select')).toHaveValue('or|free/text-model:free');await expect(editor.locator('#model-select option')).toHaveCount(1);
   await editor.locator('#import-all-models').click();await expect(editor.locator('#model-select option')).toHaveCount(2);await expect(editor.locator('#model-select')).toHaveValue('or|free/text-model:free');
   await expect(editor.locator('#model-import-status')).toContainText('Imported 2');
+  await editor.locator('#model-import-dialog').getByRole('button',{name:'Close',exact:true}).click();
   await editor.locator('#model-select').selectOption('or|paid/text-model');await expect(editor.locator('#btn-tl')).toBeEnabled();
 });
 test('Japanese source is selectable and includes the Yomitan iframe setup note',async({page})=>{
@@ -628,7 +663,7 @@ test('stream interruptions preserve short partial output and lock navigation',as
     await responseReleased;
     await route.fulfill({status:200,contentType:'text/event-stream',body:'data: '+JSON.stringify({candidates:[{content:{parts:[{text:'Short partial output'}]}}]})+'\n\n'});
   });
-  await create(page);const editor=page.frameLocator('#editor');await selectTestModel(editor);await editor.locator('#api-key').fill('AQ.TEST_AUTHORIZATION_KEY_123456789');
+  await create(page);const editor=page.frameLocator('#editor');await selectTestModel(editor);await openModelSettings(editor);await editor.locator('#api-key').fill('AQ.TEST_AUTHORIZATION_KEY_123456789');
   await editor.locator('#btn-tl').click();await started;await editor.locator('#host-menu').click();await expect(editor.locator('#host-library')).toBeDisabled();await editor.locator('#host-menu').click();await editor.locator('#btn-next').click();
   await expect(editor.locator('#src-txt')).toContainText('Chapter one');
   releaseResponse();
@@ -649,13 +684,15 @@ test('retry continues a partial translation instead of restarting the chapter',a
   });
   const source='あ'.repeat(5001);
   await create(page,'Resume chunks',{name:'resume.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({chapters:[{id:'p-resume',text:source,jp_char_count:5001}]}))});
-  const editor=page.frameLocator('#editor');await selectTestModel(editor);await editor.locator('#api-key').fill('AQ.TEST_AUTHORIZATION_KEY_123456789');
+  const editor=page.frameLocator('#editor');await selectTestModel(editor);await openModelSettings(editor);await editor.locator('#api-key').fill('AQ.TEST_AUTHORIZATION_KEY_123456789');
   await editor.locator('#btn-tl').click();await expect(editor.locator('.partial-badge')).toBeVisible();
   await expect(page.locator('#save-status')).toHaveText('Saved on this device');await page.reload();await page.locator('.project-card').first().click();
-  await selectTestModel(editor);await editor.locator('#api-key').fill('AQ.TEST_AUTHORIZATION_KEY_123456789');await expect(editor.locator('.partial-badge')).toBeVisible();
+  await selectTestModel(editor);await openModelSettings(editor);await editor.locator('#api-key').fill('AQ.TEST_AUTHORIZATION_KEY_123456789');await expect(editor.locator('.partial-badge')).toBeVisible();
   await editor.getByRole('button',{name:'Retry',exact:true}).click();
   await expect(editor.locator('#btn-retry')).toHaveText('Resuming…');await expect(editor.locator('#btn-retry')).toBeDisabled();
   await expect(editor.locator('#tl-out')).toHaveText('First completed part\n\nExisting partial continuation');await expect(editor.locator('.partial-badge')).toHaveCount(0);
+  await expect(editor.locator('#btn-retry')).toBeHidden();
+  await editor.locator('#host-translation-more').click();
   await expect(editor.locator('#btn-retry')).toHaveText('Retry');await expect(editor.locator('#btn-retry')).toBeEnabled();
   const sources=prompts.map(promptTarget);
   expect(prompts).toHaveLength(3);expect(sources[1]).toBe(sources[2]);expect(sources[2].length).toBeLessThan(source.length);expect(prompts[2]).toContain('The reference is the existing partial translation of this target passage.');expect(prompts[2]).toContain('Existing partial');
@@ -668,7 +705,7 @@ test('legacy partials recover the untranslated source paragraphs',async({page})=
   });
   const source='第一段落。\n\n第二段落。\n\n第三段落。';
   await create(page,'Legacy recovery',{name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({chapters:[{id:'p-legacy',text:source,jp_char_count:15}]}))});
-  const editor=page.frameLocator('#editor');await selectTestModel(editor);await editor.locator('#api-key').fill('AQ.TEST_AUTHORIZATION_KEY_123456789');
+  const editor=page.frameLocator('#editor');await selectTestModel(editor);await openModelSettings(editor);await editor.locator('#api-key').fill('AQ.TEST_AUTHORIZATION_KEY_123456789');
   await editor.locator('#tl-out').evaluate(()=>{translations['p-legacy']='First translation.\n\nSecond translation.…PARTIAL';partialResumes={};selectCh(0);});
   await editor.getByRole('button',{name:'Retry',exact:true}).click();
   await expect(editor.locator('#tl-out')).toHaveText('First translation.\n\nSecond translation.Third translation');
@@ -702,8 +739,9 @@ test('collection navigation, search shortcut and layout preferences work',async(
   await page.locator('#resume-project').click();await expect(page.frameLocator('#editor').locator('#src-txt')).not.toBeEmpty();
 });
 
-test('empty import action works and decorative books have no shadow',async({page})=>{
-  await page.goto('/');await expect(page.locator('.book').first()).toHaveCSS('box-shadow','none');
+test('the empty library offers project creation',async({page})=>{
+  await page.goto('/');
+  await expect(page.locator('.empty')).toContainText('No translation projects yet.');
   await page.getByRole('button',{name:'Start translating'}).click();await expect(page.locator('#project-dialog')).toBeVisible();
 });
 
@@ -717,17 +755,48 @@ test('desktop, tablet and small-phone controls remain within the window',async({
   }
 });
 
-test('Eclipse uses dark surfaces and the logo loads',async({page})=>{
+test('the library shell is flat in both themes and the logo loads',async({page})=>{
   await page.setViewportSize({width:1920,height:1080});await page.goto('/');
   const bounds=await page.locator('.app-window').boundingBox();expect(bounds.width).toBeGreaterThan(1800);
   await expect(page.locator('#brand img')).toHaveJSProperty('naturalWidth',64);
   const favicon=await page.request.get('/brand/dusk-mark.svg');expect(favicon.ok()).toBe(true);
-  const ink=await page.locator('#library h1').evaluate(el=>getComputedStyle(el).color);
-  const background=await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundImage);
-  await page.screenshot({path:'/tmp/dusk-glass-day.png',fullPage:true,animations:'disabled'});
+  const shell=page.locator('.app-window');
+  await expect(shell).toHaveCSS('background-color','rgb(0, 0, 0)');
+  await expect(shell).toHaveCSS('border-width','0px');
+  await expect(shell).toHaveCSS('box-shadow','none');
   await page.locator('#theme').click();
-  expect(await page.locator('#library h1').evaluate(el=>getComputedStyle(el).color)).not.toBe(ink);
-  expect(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundImage)).not.toBe(background);
-  await expect(page.locator('.book').first()).toHaveCSS('box-shadow','none');
-  await page.screenshot({path:'/tmp/dusk-glass-night.png',fullPage:true,animations:'disabled'});
+  await expect(page.locator('body')).toHaveClass(/eclipse/);
+  await expect(shell).toHaveCSS('background-color','rgb(0, 0, 0)');
+  await expect(shell).toHaveCSS('border-width','0px');
+  await page.reload();
+  await expect(page.locator('#theme')).toHaveAttribute('aria-pressed','true');
+});
+
+test('editor shortcuts open named tools without interrupting text entry',async({page})=>{
+  await create(page,'Shortcut checks');
+  const editor=page.frameLocator('#editor');
+  const tool=editor.locator('#host-tools');
+  await tool.focus();
+  await page.keyboard.press('Alt+Shift+ArrowRight');
+  await expect(editor.locator('#src-txt')).toContainText('Chapter two');
+  await page.keyboard.press('Alt+Shift+KeyF');
+  await expect(page.getByRole('dialog',{name:'Find and replace'})).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await editor.locator('#tl-out').fill('Working translation');
+  await page.keyboard.press('Alt+Shift+ArrowLeft');
+  await expect(editor.locator('#src-txt')).toContainText('Chapter two');
+  await expect(editor.locator('#tl-out')).toContainText('Working translation');
+  await page.keyboard.press('Alt+Shift+KeyF');
+  await expect(page.locator('#find-replace-dialog')).toBeHidden();
+
+  await tool.click();
+  await editor.locator('#host-shortcuts').click();
+  await expect(editor.getByRole('dialog',{name:'Keyboard shortcuts'})).toContainText('Find and replace');
+  await page.keyboard.press('Escape');
+  await expect(tool).toBeFocused();
+  await page.keyboard.press('Alt+Shift+KeyE');
+  await expect(editor.locator('#btn-epub-export')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(editor.locator('#host-exports')).toBeFocused();
 });

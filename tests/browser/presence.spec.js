@@ -43,7 +43,7 @@ test('presence avatars and matching remote cursors stay outside editable content
   await expect(editor.locator('#collaborator-presence')).toHaveText('Presence unavailable');
 });
 
-test('desktop provider feedback stops before collaborator and action controls',async ({page})=>{
+test('desktop model settings keep collaborator and action controls within the header',async ({page})=>{
   await page.setViewportSize({width:1800,height:900});
   await page.addInitScript(()=>sessionStorage.setItem('dusk-guest','true'));
   await page.goto('/');
@@ -63,11 +63,14 @@ test('desktop provider feedback stops before collaborator and action controls',a
   },location.origin));
   await expect(editor.locator('.collaborator-avatar')).toHaveCount(2);
   await expect.poll(()=>editor.locator('.key-bar').evaluate(element=>getComputedStyle(element).flexWrap)).toBe('nowrap');
-  const feedback=await editor.locator('.provider-feedback').boundingBox();
+  await expect(editor.locator('.provider-feedback')).toBeHidden();
+  const model=await editor.locator('.provider-disclosure summary').boundingBox();
   const presence=await editor.locator('#collaborator-presence').boundingBox();
   const actions=await editor.locator('.host-header-actions').boundingBox();
-  expect(feedback.x+feedback.width).toBeLessThanOrEqual(presence.x+1);
-  expect(presence.x+presence.width).toBeLessThanOrEqual(actions.x+1);
+  expect(presence.x+presence.width).toBeLessThanOrEqual(model.x+1);
+  expect(model.x+model.width).toBeLessThanOrEqual(actions.x+1);
+  await editor.locator('.provider-disclosure summary').click();
+  await expect(editor.locator('.provider-feedback')).toBeVisible();
   expect(await editor.locator('.key-bar').evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
 });
 

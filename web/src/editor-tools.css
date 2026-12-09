@@ -1,0 +1,47 @@
+/* Host dialogs share the workspace palette and typographic hierarchy. */
+dialog.editor-tool {
+  --tool-line: color-mix(in srgb, var(--ink) 16%, var(--paper));
+  border-color: var(--tool-line);
+  border-radius: 10px;
+  padding: clamp(16px, 4vw, 30px);
+}
+dialog.editor-tool h2 {
+  font: 600 clamp(1.35rem, 3vw, 1.8rem)/1.2 system-ui, sans-serif;
+  letter-spacing: -.025em;
+  margin: 0 0 12px;
+}
+dialog.editor-tool h3 { font-size: 1rem; line-height: 1.3; }
+dialog.editor-tool p { overflow-wrap: anywhere; }
+dialog.editor-tool :is(label, select, input, button, textarea) {
+  font-family: system-ui, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+dialog.editor-tool :is(button, input:not([type='checkbox'], [type='radio']), select):not(.match-item) {
+  min-height: 36px;
+}
+dialog.editor-tool :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+dialog.editor-tool .dialog-actions {
+  padding-top: 14px;
+  margin-top: 16px;
+  border-top: 1px solid var(--tool-line);
+}
+dialog.editor-tool [role="alert"]:empty { display: none; }
+dialog.editor-tool .field-hint {
+  font: .82rem/1.5 system-ui,sans-serif;
+}
+dialog.editor-tool .prompt-scope {
+  border: 1px solid var(--tool-line);
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+dialog.editor-tool .prompt-scope label { margin-block: 5px; }
+dialog.editor-tool .match-list, dialog.editor-tool .export-chapters { border-color: var(--tool-line); border-radius: 6px; }
+dialog.editor-tool.dictionary-dialog { padding: 0; }
+dialog.editor-tool .dictionary-header h2 { margin: 0; }
+dialog.editor-tool .dictionary-footer { display: grid; gap: 4px; font-size: .78rem; }
+dialog.editor-tool:is(.images-dialog,.image-preview-dialog) { padding: 0; }
+dialog.editor-tool :is(.image-dialog-header, .image-dialog-header h2) { margin: 0; }

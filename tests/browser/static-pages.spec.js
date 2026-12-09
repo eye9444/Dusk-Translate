@@ -30,3 +30,19 @@ test('policy and API guide links open outside the working tab',async({page})=>{
     await expect(page.locator(`.legal-links a[href="${path}"]`)).toHaveAttribute('rel','noopener');
   }
 });
+
+test('document contents jump to real headings without horizontal overflow',async({page})=>{
+  for(const width of [320,1440]){
+    await page.setViewportSize({width,height:800});
+    for(const [path] of pages){
+      await page.goto(path);
+      const contents=page.getByRole('navigation',{name:'On this page'});
+      const section=contents.getByRole('link').nth(1);
+      const hash=await section.getAttribute('href');
+      await section.click();
+      await expect(page).toHaveURL(url=>url.hash===hash);
+      await expect(page.locator(`h2${hash}`)).toBeInViewport();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  }
+});

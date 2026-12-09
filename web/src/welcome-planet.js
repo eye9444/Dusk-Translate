@@ -1,124 +1,224 @@
-export function createWelcomePlanet(stage, sequence) {
-  if (!stage) return { destroy() {} };
-  const light = stage.querySelector('#hero-planet');
-  const orbits = [...stage.querySelectorAll('.orbit-back, .orbit-front')];
-  const moons = [...stage.querySelectorAll('.moon-revolution')];
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let angle=0, total=0, phase=Math.PI, pointer=null, lastX=0, lastMove=0, distance=0;
-  let velocity=0, previous=null, frame, triggered=false, lastTurn=0, burstStarted=0;
-  let returnFocus=null, inertStates=[];
-  let touch=false, pendingTurn=0, dragWidth=200, visible=false;
-  function wake() {
-    if(!frame && visible && !document.hidden) frame=requestAnimationFrame(animate);
+export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
+  const visual = stage.querySelector('.planet-visual');
+  const mobile = matchMedia('(max-width: 800px)');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+  let scene, canvas, framing, loading, failed = false;
+  let frame = 0, lastFrame = 0, time = 18, entryMotionTime = 0, quality = 1, slowFrames = 0;
+  let paused = false, onScreen = false, handoff;
+  let modalOpen = false;
+  let par = [0, 0], target = [0, 0];
+
+  function releaseScene() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    lastFrame = 0;
+    scene?.dispose();
+    scene = null;
+    canvas?.remove();
+    canvas = null;
+    framing = null;
+    delete stage.dataset.rendered;
+    pause.hidden = true;
   }
-  const visibility=()=>{previous=null;if(document.hidden){cancelAnimationFrame(frame);frame=null;}else wake();};
-  const observer=new IntersectionObserver(entries=>{
-    visible=entries[0].isIntersecting;
-    previous=null;
-    if(!visible){cancelAnimationFrame(frame);frame=null;}else wake();
-  });
-  observer.observe(stage);
-  document.addEventListener('visibilitychange',visibility);
-  const closeSequence=()=>{
-    sequence.hidden=true;sequence.classList.remove('is-running');
-    sequence.querySelector('iframe').removeAttribute('src');
-    for(const [child,inert] of inertStates)child.inert=inert;
-    returnFocus?.focus({preventScroll:true});
-  };
-  function render() {
-    const radians=angle*Math.PI/180, tilt=3*Math.sin(radians);
-    light.setAttribute('cx', `${50-8*Math.cos(radians)+12*Math.sin(radians)}%`);
-    light.setAttribute('cy', `${50-14*Math.cos(radians)}%`);
-    // Share one orbital plane so the two halves and moon always meet.
-    for(const orbit of orbits) orbit.setAttribute('transform', `rotate(${tilt} 350 290)`);
-    const plane=(-31+tilt)*Math.PI/180, x=320*Math.cos(phase), y=85*Math.sin(phase);
-    for(const moon of moons) {
-      moon.setAttribute('transform', `translate(${350+x*Math.cos(plane)-y*Math.sin(plane)} ${290+x*Math.sin(plane)+y*Math.cos(plane)})`);
-      moon.style.visibility=moon.classList.contains('moon-front')===(Math.sin(phase)>=0)?'visible':'hidden';
-    }
-    stage.dataset.rotation=String(angle);
+
+  function fail() {
+    failed = true;
+    finish();
+    releaseScene();
   }
-  function turn(delta) {
-    const now=performance.now();
-    if(now-lastTurn>1200||now-burstStarted>15000){total=0;burstStarted=now;}
-    lastTurn=now;
-    if(touch&&!reduced)pendingTurn+=delta;
-    else {angle+=delta; phase+=delta*Math.PI/180;}
-    total+=Math.abs(delta);
-    if(total>=5400&&!triggered&&sequence) {
-      triggered=true;
-      sequence.querySelector('iframe').src='https://www.youtube-nocookie.com/embed/jWOetWUeAts?autoplay=1&playsinline=1&rel=0';
-      sequence.querySelector('a').href='https://www.youtube.com/watch?v=jWOetWUeAts';
-      // Lift the overlay out of the welcome section so navigation and stacking cannot clip it.
-      document.body.append(sequence);
-      returnFocus=document.activeElement;
-      if(pointer!==null&&stage.hasPointerCapture(pointer))stage.releasePointerCapture(pointer);
-      pointer=null;velocity=0;pendingTurn=0;stage.classList.remove('is-dragging','is-spinning');
-      inertStates=[...document.querySelector('.app-window').children].map(child=>[child,child.inert]);
-      for(const child of document.querySelector('.app-window').children)child.inert=true;
-      sequence.hidden=false; sequence.classList.add('is-running');
-      sequence.querySelector('button').focus({preventScroll:true});
-    }
-    render();
-  }
-  function animate(now) {
-    frame=null;
-    const elapsed=previous===null?0:Math.min(50,now-previous); previous=now;
-    // Touch samples arrive irregularly; interpolate them independently of mouse dragging.
-    if(pendingTurn){
-      const delta=Math.abs(pendingTurn)<.01?pendingTurn:pendingTurn*(1-Math.exp(-elapsed/45));
-      pendingTurn-=delta;angle+=delta;phase+=delta*Math.PI/180;
-      render();
-    }
-    if(pointer===null) {
-      if(Math.abs(velocity)>.005) {
-        const decay=Math.exp(-elapsed/220), delta=velocity*220*(1-decay);
-        angle+=delta; phase+=delta*Math.PI/180; velocity*=decay;
-      } else {
-        velocity=0; stage.classList.remove('is-spinning');
-        if(!reduced){angle+=elapsed*.004;phase+=elapsed*Math.PI*2/16000;}
+
+  function draw() {
+    if (!scene) return;
+    try {
+      const width = visual.clientWidth, height = visual.clientHeight;
+      if (!width || !height) return;
+      if (framing?.width !== width || framing?.height !== height) {
+        // Render beyond the landing crop so the full belt exists before entry begins.
+        const diameter = Math.min(width, height) * scene.size;
+        const side = Math.ceil(diameter * 1.55);
+        const x = width * scene.center[0], y = height * scene.center[1];
+        framing = { width, height, diameter, side, x, y };
+        Object.assign(canvas.style, {
+          width: `${side}px`, height: `${side}px`,
+          left: `${x - side / 2}px`, top: `${y - side / 2}px`,
+        });
       }
-      render();
+      scene.draw({ side: framing.side, size: framing.diameter / framing.side, time, par, quality, entryMotionTime });
+      stage.dataset.rendered = 'true';
+    } catch {
+      fail();
     }
-    if(!reduced||pointer!==null||pendingTurn||Math.abs(velocity)>.005)wake();
   }
-  function down(event) {
-    if(event.button!==0||pointer!==null)return;
-    event.preventDefault();
-    window.getSelection()?.removeAllRanges();
-    pointer=event.pointerId;lastX=event.clientX;lastMove=performance.now();distance=0;velocity=0;
-    touch=event.pointerType==='touch';dragWidth=Math.max(200,stage.clientWidth);wake();
-    stage.setPointerCapture(pointer);
+
+  function canAnimate() {
+    return scene && !paused && !reduced.matches && !document.hidden
+      && (handoff || (!modalOpen && !welcome.hidden && onScreen));
   }
-  function move(event) {
-    if(event.pointerId!==pointer)return;
-    event.preventDefault();
-    const now=performance.now(), dx=event.clientX-lastX;
-    distance+=Math.abs(dx);
-    const delta=dx*360/dragWidth;
-    velocity=Math.max(-1.5,Math.min(1.5,delta/Math.max(8,now-lastMove)));
-    lastMove=now;lastX=event.clientX;
-    if(distance>3){stage.classList.add('is-dragging','is-spinning');turn(delta);}
+
+  function wake() {
+    if (!frame && canAnimate()) frame = requestAnimationFrame(tick);
   }
-  function release(event) {
-    if(event.pointerId!==pointer)return;
-    if(performance.now()-lastMove>100||event.type==='pointercancel'||reduced)velocity=0;
-    pointer=null;stage.classList.remove('is-dragging');
-    window.getSelection()?.removeAllRanges();
-    if(stage.hasPointerCapture(event.pointerId))stage.releasePointerCapture(event.pointerId);
-  }
-  function key(event) {
-    if(!['ArrowLeft','ArrowRight'].includes(event.key))return;
-    event.preventDefault();stage.classList.add('is-spinning');
-    const delta=event.key==='ArrowRight'?18:-18;turn(delta);velocity=reduced?0:delta/100;
+
+  function tick(now) {
+    frame = 0;
+    if (!canAnimate()) return;
+    // The compositor moves the canvas while WebGL keeps the planet and belt turning.
+    const interval = handoff ? 1000 / 30 : 42;
+    const elapsed = lastFrame ? now - lastFrame : interval;
+    if (elapsed >= interval - 1) {
+      lastFrame = now;
+      const dt = Math.min(elapsed, 70) / 1000;
+      time += dt * scene.speed;
+      if (handoff) entryMotionTime += dt;
+      par = par.map((value, axis) => value + (target[axis] - value) * (1 - Math.exp(-2.4 * dt)));
+      if (elapsed > 65) slowFrames++;
+      else slowFrames = Math.max(0, slowFrames - 1);
+      if (slowFrames >= 10 && quality > 0.56) {
+        quality *= 0.8;
+        slowFrames = 0;
+      }
+      draw();
+    }
     wake();
   }
-  render();
-  const blockSelection=event=>event.preventDefault();
-  const escape=event=>{if(!sequence?.hidden&&event.key==='Escape')closeSequence();};
-  sequence?.querySelector('button').addEventListener('click',closeSequence);
-  document.addEventListener('keydown',escape);
-  const handlers={pointerdown:down,pointermove:move,pointerup:release,pointercancel:release,keydown:key,selectstart:blockSelection,dragstart:blockSelection};
-  for(const [name,handler] of Object.entries(handlers))stage.addEventListener(name,handler);
-  return {destroy(){observer.disconnect();document.removeEventListener('visibilitychange',visibility);cancelAnimationFrame(frame);document.removeEventListener('keydown',escape);sequence?.querySelector('button').removeEventListener('click',closeSequence);for(const [name,handler] of Object.entries(handlers))stage.removeEventListener(name,handler);}};
+
+  function canPrepare() {
+    return !welcome.hidden && onScreen && !document.hidden && !reduced.matches && !modalOpen
+      && ['/', '/home'].includes(location.pathname.replace(/\/+$/, '') || '/');
+  }
+
+  async function prepare() {
+    if (scene || loading || failed || !canPrepare()) return;
+    loading = true;
+    try {
+      const { createAsteroidBeltScene } = await import('./asteroid-belt-scene.js');
+      if (!canPrepare()) return;
+      canvas = document.createElement('canvas');
+      canvas.addEventListener('webglcontextlost', () => { if (scene) fail(); });
+      visual.append(canvas);
+      const accent = getComputedStyle(stage).getPropertyValue('--hero-accent').trim();
+      scene = createAsteroidBeltScene(canvas, { accent, compact: mobile.matches });
+      draw();
+      if (!scene) return;
+      pause.hidden = false;
+      wake();
+    } catch {
+      fail();
+    } finally {
+      loading = false;
+    }
+  }
+
+  function finish() {
+    if (!handoff) return;
+    const { motion, fade, timeout } = handoff;
+    handoff = null;
+    clearTimeout(timeout);
+    motion?.cancel();
+    fade?.cancel();
+    overlay.hidden = true;
+    stage.prepend(visual);
+    visual.style.cssText = '';
+    if (welcome.hidden) releaseScene();
+    else wake();
+  }
+
+  function enter({ initial = false } = {}) {
+    if (!framing || paused || reduced.matches || document.hidden || !onScreen
+      || welcome.hidden || handoff || typeof visual.animate !== 'function') return;
+    const box = visual.getBoundingClientRect();
+    const { x, y, diameter } = framing;
+    const dx = window.innerWidth / 2 - (box.left + x);
+    const dy = window.innerHeight / 2 - (box.top + y);
+    const scale = Math.min(1.08, Math.min(window.innerWidth, window.innerHeight) * .83 / diameter);
+    const duration = initial ? 360 : 1050;
+    // Lower the render cost while the canvas is moving and fading over the library.
+    quality = Math.min(quality, .78);
+
+    // Move the live artwork out of the landing view before that view is hidden.
+    Object.assign(visual.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`,
+      height: `${box.height}px`, transformOrigin: `${x}px ${y}px` });
+    overlay.append(visual);
+    overlay.hidden = false;
+    let motion, fade;
+    try {
+      const timing = { duration, fill: 'forwards' };
+      const destination = `translate(${dx}px, ${dy}px) scale(${scale})`;
+      // Open the landing crop as the planet moves so the extra debris appears gradually.
+      const crop = 'inset(0px)';
+      const expanded = `inset(${-framing.side}px)`;
+      motion = visual.animate([
+        { transform: 'translate(0, 0) scale(1)', clipPath: crop, easing: 'cubic-bezier(.36,0,.24,1)' },
+        { transform: destination, clipPath: expanded, offset: 0.72 },
+        { transform: destination, clipPath: expanded },
+      ], timing);
+      fade = overlay.animate([
+        { opacity: 1 },
+        { opacity: 1, offset: 0.69, easing: 'cubic-bezier(.4,0,.45,1)' },
+        { opacity: 0 },
+      ], timing);
+      // A missing animation event must never leave an overlay covering the library.
+      const entry = { motion, fade, timeout: setTimeout(finish, duration + 50) };
+      handoff = entry;
+      wake();
+      fade.finished.then(() => { if (handoff === entry) finish(); }, () => {});
+    } catch {
+      handoff = { motion, fade };
+      finish();
+    }
+  }
+
+  pause.onclick = () => {
+    paused = !paused;
+    pause.setAttribute('aria-pressed', String(paused));
+    if (paused) lastFrame = 0;
+    else wake();
+  };
+  welcome.addEventListener('pointermove', event => {
+    if (paused || !finePointer.matches || mobile.matches) return;
+    const box = stage.getBoundingClientRect();
+    target = [Math.max(-1, Math.min(1, (event.clientX - box.left) / box.width * 2 - 1)),
+      Math.max(-1, Math.min(1, 1 - (event.clientY - box.top) / box.height * 2))];
+  }, { passive: true });
+  welcome.addEventListener('pointerleave', () => { target = [0, 0]; });
+
+  new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting;
+    lastFrame = 0;
+    if (onScreen) { void prepare(); wake(); }
+  }).observe(stage);
+  new ResizeObserver(() => { if (!welcome.hidden && !handoff) draw(); }).observe(stage);
+  const dialogs = [...document.querySelectorAll('dialog')];
+  const dialogObserver = new MutationObserver(() => {
+    modalOpen = dialogs.some(dialog => dialog.open);
+    lastFrame = 0;
+    if (!modalOpen) { void prepare(); wake(); }
+  });
+  for (const dialog of dialogs) dialogObserver.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+  new MutationObserver(() => {
+    if (welcome.hidden && !handoff) releaseScene();
+    if (!welcome.hidden) void prepare();
+  }).observe(welcome, { attributes: true, attributeFilter: ['hidden'] });
+  mobile.addEventListener('change', () => {
+    finish();
+    releaseScene();
+    void prepare();
+  });
+  reduced.addEventListener('change', () => {
+    finish();
+    if (reduced.matches) releaseScene();
+    else void prepare();
+  });
+  document.addEventListener('visibilitychange', () => {
+    lastFrame = 0;
+    if (document.hidden) finish();
+    else { void prepare(); wake(); }
+  });
+  window.addEventListener('resize', finish);
+  window.addEventListener('pagehide', finish);
+  document.addEventListener('pointerdown', finish, { capture: true });
+  document.addEventListener('focusin', finish);
+
+  return { enter, finish };
 }

@@ -16,6 +16,8 @@ import { createUpgradeDialog, showQuotaDialog } from './upgrade-dialog.js';
 import { describeEntitlements, FEATURE_TIERS, TIER_LABELS } from './entitlements.js';
 import './reader.css';
 import './responsive.css';
+import './landing-library.css';
+import './editor-tools.css';
 import { createPricingPage } from './pricing.js';
 import { cloud, local, remote, googleAvailable, authStorage } from './store.js';
 import { renderGoogleCredentialButton } from './google-identity.js';
@@ -49,7 +51,22 @@ if (COMMUNITY_ACCESS) {
   $('pricing-nav-link').textContent = 'Support';
   $('pricing-nav-link').onclick = event => { event.preventDefault(); donations.open(); };
 }
-createWelcomePlanet(document.querySelector('.welcome-art'),$('heaven-sequence'));
+const welcomePlanet = createWelcomePlanet({
+  welcome: $('welcome'),
+  stage: document.querySelector('.welcome-stage'),
+  overlay: $('library-entry'),
+  pause: $('planet-pause'),
+});
+let initialLibraryRefresh = true;
+document.querySelector('.app-skip').addEventListener('click', event => {
+  event.preventDefault();
+  const target = ['welcome-title', 'reader', 'library', 'pricing', 'subscription-welcome']
+    .map($).find(node => node.getClientRects().length);
+  if (!target) return;
+  target.setAttribute('tabindex', '-1');
+  target.focus();
+});
+
 const bytesToBase64=bytes=>{let value='';for(let index=0;index<bytes.length;index+=0x8000)value+=String.fromCharCode(...bytes.subarray(index,index+0x8000));return btoa(value);};
 const authReturn = new URL(location.href);
 const authParams = new URLSearchParams(authReturn.hash.slice(1));
@@ -185,6 +202,7 @@ function projectRoute(path, id, edition = '') {
 }
 function navigate(path, replace = false) {
   if (`${location.pathname}${location.search}` === path) return;
+  if (path !== '/home') welcomePlanet.finish();
   history[replace ? 'replaceState' : 'pushState']({}, '', path);
 }
 // Match the production redirect when running with the local development server.
@@ -755,6 +773,11 @@ async function refresh() {
   $('feedback-inbox').hidden=true;
   feedbackAdmin=false;
   if(user){const feedbackUserId=user.id;remote.feedbackAdmin().then(isAdmin=>{if(user?.id!==feedbackUserId)return;feedbackAdmin=Boolean(isAdmin);$('feedback-inbox').hidden=!feedbackAdmin;void refreshTicketBadge();}).catch(()=>{});}
+  const opensLibrary = route === '/home' && Boolean(user || guestMode) && !active && !readerOpen;
+  // Only the initial resolution or a visible landing-to-library change can start the effect.
+  if (opensLibrary && !$('auth-dialog').open) welcomePlanet.enter({ initial: initialLibraryRefresh });
+  else if (!opensLibrary) welcomePlanet.finish();
+  initialLibraryRefresh = false;
   $('welcome').hidden=showingPricing||showingSubscriptionWelcome||Boolean(user)||guestMode;
   $('subscription-welcome').hidden=!showingSubscriptionWelcome;
   $('library').hidden=showingPricing||showingSubscriptionWelcome||Boolean(active)||(!user&&!guestMode);
@@ -1146,9 +1169,13 @@ async function renderReader() {
     if(!isCurrent())return 'stale';
   }
   $('reader-title').textContent = readerBook.title;
+  $('reader-title').title = readerBook.title;
   $('reader-chapter-count').textContent = `Section ${String(readerChapter).padStart(2, '0')} of ${readerBook.chapters.length}`;
   $('reader-chapter-title').textContent = chapter.title;
-  $('reader-content').replaceChildren(...(chapter.blocks || chapter.paragraphs.map(text => ({ type:'text', text }))).map(block => {
+  const blocks = chapter.blocks || chapter.paragraphs.map(text => ({ type:'text', text }));
+  $('reader-content').replaceChildren(...blocks.flatMap((block, index) => {
+    // The chapter heading already displays this opening line. Keep annotated headings intact.
+    if (index === 0 && block.type === 'text' && !block.ruby?.length && block.text === chapter.title) return [];
     if (block.type === 'image') {
       const figure = el('figure', 'reader-image'), image = document.createElement('img');
       image.src = block.src; image.alt = block.alt || ''; image.loading = 'lazy'; image.decoding = 'async'; figure.append(image);
@@ -1157,18 +1184,23 @@ async function renderReader() {
     }
     return renderRubyParagraph(block);
   }));
-  $('reader-chapters').replaceChildren(...readerBook.chapters.map((item, index) => {
-    const chapterButton = button(`${String(index).padStart(2, '0')}  ${item.title}`, async () => {
+  const contents = $('reader-chapters');
+  const contentsScroll = contents.scrollLeft;
+  contents.replaceChildren(...readerBook.chapters.map((item, index) => {
+    const chapterButton = button('', async () => {
       readerChapter = index;
       if(await renderReader()!=='rendered')return;
-      $('reader-page').scrollTo({ top: 0, behavior: 'smooth' });
+      $('reader-page').scrollTo({ top: 0 });
       $('reader-page').focus({ preventScroll: true });
     });
-    chapterButton.setAttribute('aria-current', String(index === readerChapter));
+    const number = el('span', 'reader-chapter-number', String(index).padStart(2, '0'));
+    chapterButton.append(number, el('span', 'reader-chapter-label', item.title));
+    chapterButton.setAttribute('aria-current', index === readerChapter ? 'page' : 'false');
     chapterButton.setAttribute('aria-label', `Read section ${index}: ${item.title}`);
     chapterButton.title = item.title;
     return chapterButton;
   }));
+  contents.scrollLeft = contentsScroll;
   setReaderFontSize(readerFontSize());
   if(token){
     const result=await publicComments.open(token,chapter.id);
@@ -1185,6 +1217,7 @@ function prepareReader(title, edition, preserveReturn = false) {
   $('welcome').hidden = true; $('library').hidden = true; $('reader').hidden = false;
   document.body.classList.add('reader-open');
   $('reader-title').textContent = title;
+  $('reader-title').title = title;
   $('reader-edition').textContent = edition;
   $('reader-chapter-count').textContent = '';
   $('reader-chapter-title').textContent = 'Opening EPUB...';
@@ -2084,6 +2117,7 @@ if(cloud){
     if(next||event==='SIGNED_OUT'){guestMode=false;sessionStorage.removeItem('dusk-guest');}
     if(event==='PASSWORD_RECOVERY')setTimeout(()=>showAuth('recoveryUpdate'),0);
     if(user?.id!==next?.id){
+      welcomePlanet.finish();
       feedbackInboxGeneration++;
       document.querySelector('#editor-preferences-dialog')?.close();
       $('whats-new-dialog').close();
@@ -2134,6 +2168,7 @@ async function restoreRoute() {
   }
 }
 window.addEventListener('popstate', async () => {
+  welcomePlanet.finish();
   if (active) await leave({ updateRoute:false });
   else if (readerOpen) leaveReader({ updateRoute:false });
   else { await restoreRoute(); await refresh(); }
