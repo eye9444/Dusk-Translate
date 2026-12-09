@@ -19,6 +19,8 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
     canvas = null;
     framing = null;
     delete stage.dataset.rendered;
+    delete visual.dataset.sceneLoading;
+    delete visual.dataset.sceneReady;
     pause.hidden = true;
   }
 
@@ -91,6 +93,7 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
   async function prepare() {
     if (scene || loading || failed || !canPrepare()) return;
     loading = true;
+    visual.dataset.sceneLoading = 'true';
     try {
       const { createAsteroidBeltScene } = await import('./asteroid-belt-scene.js');
       if (!canPrepare()) return;
@@ -101,6 +104,7 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
       scene = createAsteroidBeltScene(canvas, { accent, compact: mobile.matches });
       draw();
       if (!scene) return;
+      visual.dataset.sceneReady = 'true';
       pause.hidden = !['preview', 'development'].includes(import.meta.env.VITE_APP_ENV);
       wake();
     } catch {

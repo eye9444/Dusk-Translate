@@ -30,7 +30,7 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   min-height: 100dvh;
   border: 0;
   border-radius: 0;
-  background: #000;
+  background: var(--paper);
   box-shadow: none;
   backdrop-filter: none;
   animation: none;
@@ -40,7 +40,7 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   min-height: 76px;
   padding: 12px clamp(16px, 2vw, 36px);
   gap: 12px;
-  background: #000;
+  background: var(--paper);
   border-bottom: 1px solid var(--border);
 }
 
@@ -51,6 +51,7 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
 }
 .app-window:has(#welcome:not([hidden]), #library:not([hidden])) .masthead #theme { min-width: 44px; }
 .app-window:has(#welcome:not([hidden])) .pricing-nav-link { background: var(--panel); }
+.app-window:has(#welcome:not([hidden])) #theme[aria-disabled="true"] { opacity: .55; cursor: default; pointer-events: none; }
 .landing-main:has(> #welcome[hidden]) { display: none; }
 
 .welcome {
@@ -164,8 +165,10 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   pointer-events: none;
 }
 .welcome-stage .planet-visual { overflow: clip; }
-.planet-visual img { object-fit: contain; }
-.planet-visual canvas { opacity: 0; }
+.planet-visual img { object-fit: contain; transition: opacity .25s ease-out; }
+.planet-visual canvas { opacity: 0; transition: opacity .85s ease-out; }
+.planet-visual[data-scene-loading] img { opacity: 0; }
+.planet-visual[data-scene-ready] img { opacity: 0; }
 .welcome-stage[data-rendered] canvas, .library-entry canvas { opacity: 1; }
 .planet-pause {
   position: absolute;
@@ -243,10 +246,44 @@ body:has(#welcome:not([hidden]), #library:not([hidden])) :is(.welcome, #library,
 .app-skip:focus { transform: none; }
 body.workspace-open .app-skip { display: none; }
 
+/* Keep the editor's oxide-red accent on warm paper, without tinting the hero. */
+body:not(.eclipse, .workspace-open, .reader-open):has(#library:not([hidden])):not(:has(#welcome:not([hidden]))) {
+  --paper: #f8f3ea;
+  --aged: #f0e9de;
+  --panel: #fffaf2;
+  --ink: #271e18;
+  --muted: #68594e;
+  --border: #d5c8ba;
+  --selected: #f1dfd1;
+  --accent: #c0392b;
+  --action: #c0392b;
+  --action-hover: #9c3024;
+  --success: #476b55;
+  color-scheme: light;
+  background: var(--paper);
+
+  & .masthead { background: var(--paper); }
+  & #library .sidebar { background: var(--aged); }
+  & :is(dialog, #projects.gallery-view .project-card, #library .view-switch,
+    #library .filters button, #library .filter-label select, #library .search-label input) {
+    background: var(--panel);
+  }
+  & #library .collection-nav button[aria-current="page"] { border-color: var(--border); }
+  & :is(#library, .masthead, dialog) button:not(.primary):not(:disabled):hover { background-color: var(--selected); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .welcome-copy > :is(h1, p, .welcome-actions) { animation: welcome-settle .95s ease-out both; }
+  .welcome-copy > :is(h1, p, .welcome-actions, .welcome-links, .welcome-socials),
+  .app-window:has(#welcome:not([hidden])) > .masthead #brand,
+  .app-window:has(#welcome:not([hidden])) > .masthead nav > * { animation: welcome-settle .95s ease-out both; }
   .welcome-copy > p { animation-delay: .12s; }
   .welcome-copy > .welcome-actions { animation-delay: .22s; }
+  .welcome-copy > .welcome-links { animation-delay: .3s; }
+  .welcome-copy > .welcome-socials { animation-delay: .36s; }
+  .app-window:has(#welcome:not([hidden])) > .masthead nav > *:nth-child(1) { animation-delay: .16s; }
+  .app-window:has(#welcome:not([hidden])) > .masthead nav > *:nth-child(2) { animation-delay: .2s; }
+  .app-window:has(#welcome:not([hidden])) > .masthead nav > *:nth-child(3) { animation-delay: .24s; }
+  .app-window:has(#welcome:not([hidden])) > .masthead nav > *:nth-child(4) { animation-delay: .28s; }
   .welcome-stage .planet-visual { animation: welcome-scene-in 1.35s ease-out both; }
   @keyframes welcome-settle { from { opacity: 0; transform: translateY(14px); } }
   @keyframes welcome-scene-in { from { opacity: 0; } }
