@@ -286,10 +286,10 @@ function theme(value) {
   const themeControl=$('theme'), welcome=$('welcome');
   if(themeControl&&welcome){const disabled=!welcome.hidden;themeControl.disabled=disabled;themeControl.setAttribute('aria-disabled',String(disabled));}
 }
-theme(localStorage.getItem('theme') || 'dusk');
+theme(localStorage.getItem('theme') || 'eclipse');
 $('theme').onclick = () => theme(document.body.classList.contains('eclipse') ? 'dusk' : 'eclipse');
 $('reader-theme').onclick=$('theme').onclick;
-new MutationObserver(()=>theme(localStorage.getItem('theme') || 'dusk')).observe($('welcome'),{attributes:true,attributeFilter:['hidden']});
+new MutationObserver(()=>theme(localStorage.getItem('theme') || 'eclipse')).observe($('welcome'),{attributes:true,attributeFilter:['hidden']});
 document.querySelectorAll('[data-close]').forEach(n => n.onclick = () => n.closest('dialog').close());
 
 async function billingRequest(path, method = 'GET', body) {

@@ -136,10 +136,10 @@ test('gallery displays an EPUB cover and remembers the layout',async({page})=>{
   await expect(page.getByAltText('Cover of Cover book')).toHaveCSS('filter','none');
   await expect(page.getByAltText('Cover of Cover book')).toHaveCSS('opacity','1');
   const lightOverlay=await page.locator('.project-cover').evaluate(node=>getComputedStyle(node,'::after').backgroundImage);
-  await page.getByRole('button',{name:'Use dark theme'}).click();
+  await page.getByRole('button',{name:'Use light theme'}).click();
   await expect(page.getByAltText('Cover of Cover book')).toHaveCSS('opacity','1');
   expect(await page.locator('.project-cover').evaluate(node=>getComputedStyle(node,'::after').backgroundImage)).not.toBe(lightOverlay);
-  await page.getByRole('button',{name:'Use light theme'}).click();
+  await page.getByRole('button',{name:'Use dark theme'}).click();
   await expect(page.getByAltText('Cover of Cover book')).toBeVisible();
   await page.getByRole('button',{name:'List view'}).click();
   await expect(page.getByAltText('Cover of Cover book')).toHaveCSS('filter','none');
@@ -383,9 +383,9 @@ test('built-in EPUB reader opens chapters and supports accessible font controls'
   await expect(page.locator('#reader-content')).toContainText('Japanese reader text.');await expect(page.locator('#reader-content img')).toHaveAttribute('alt','Chapter illustration');await expect(page.locator('#reader-chapters button')).toHaveCount(2);
   await expect(page.locator('#reader-chapters [aria-current="page"]')).toContainText('First chapter');
   await expect(page.locator('#reader-content')).toContainText('First chapter');
-  await expect(page.locator('#reader-theme')).toHaveAttribute('aria-label','Use dark theme');
-  await page.locator('#reader-theme').click();await expect(page.locator('body')).toHaveClass(/eclipse/);await expect(page.locator('#reader-theme')).toHaveAttribute('aria-pressed','true');
-  await expect(page.locator('#theme')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#reader-theme')).toHaveAttribute('aria-label','Use light theme');
+  await page.locator('#reader-theme').click();await expect(page.locator('body')).not.toHaveClass(/eclipse/);await expect(page.locator('#reader-theme')).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('#theme')).toHaveAttribute('aria-pressed','false');
   const initial=await page.locator('#reader-page').evaluate(el=>({font:getComputedStyle(el).getPropertyValue('--reader-font-size'),image:getComputedStyle(el).getPropertyValue('--reader-image-max')}));
   await page.locator('#reader-font-up').click();const increased=await page.locator('#reader-page').evaluate(el=>({font:getComputedStyle(el).getPropertyValue('--reader-font-size'),image:getComputedStyle(el).getPropertyValue('--reader-image-max')}));expect(increased.font).not.toBe(initial.font);expect(increased.image).not.toBe(initial.image);
   await page.locator('#reader-chapters button').nth(1).click();await expect(page.locator('#reader-content')).toContainText('Another paragraph.');
@@ -401,8 +401,8 @@ test('built-in EPUB reader opens chapters and supports accessible font controls'
   ]);
   expect(themeButton.x + themeButton.width).toBeLessThanOrEqual(editorButton.x);
 
-  await page.locator('#reader-back').click();await expect(page.locator('#library')).toBeVisible();await expect(page.locator('body')).toHaveClass(/eclipse/);
-  await page.reload();await expect(page.locator('body')).toHaveClass(/eclipse/);await expect(page.locator('#reader-theme')).toHaveAttribute('aria-pressed','true');
+  await page.locator('#reader-back').click();await expect(page.locator('#library')).toBeVisible();await expect(page.locator('body')).not.toHaveClass(/eclipse/);
+  await page.reload();await expect(page.locator('body')).not.toHaveClass(/eclipse/);await expect(page.locator('#reader-theme')).toHaveAttribute('aria-pressed','false');
 });
 test('reader keeps translated written-number sections separate and numbers from zero',async({page})=>{
   const zip=new JSZip();zip.file('mimetype','application/epub+zip');
@@ -765,11 +765,11 @@ test('the library shell is flat in both themes and the logo loads',async({page})
   await expect(shell).toHaveCSS('border-width','0px');
   await expect(shell).toHaveCSS('box-shadow','none');
   await page.locator('#theme').click();
-  await expect(page.locator('body')).toHaveClass(/eclipse/);
-  await expect(shell).toHaveCSS('background-color','rgb(0, 0, 0)');
+  await expect(page.locator('body')).not.toHaveClass(/eclipse/);
+  await expect(shell).toHaveCSS('background-color','rgb(248, 243, 234)');
   await expect(shell).toHaveCSS('border-width','0px');
   await page.reload();
-  await expect(page.locator('#theme')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#theme')).toHaveAttribute('aria-pressed','false');
 });
 
 test('editor shortcuts open named tools without interrupting text entry',async({page})=>{
