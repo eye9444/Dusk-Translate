@@ -1173,9 +1173,7 @@ async function renderReader() {
   $('reader-chapter-count').textContent = `Section ${String(readerChapter).padStart(2, '0')} of ${readerBook.chapters.length}`;
   $('reader-chapter-title').textContent = chapter.title;
   const blocks = chapter.blocks || chapter.paragraphs.map(text => ({ type:'text', text }));
-  $('reader-content').replaceChildren(...blocks.flatMap((block, index) => {
-    // The chapter heading already displays this opening line. Keep annotated headings intact.
-    if (index === 0 && block.type === 'text' && !block.ruby?.length && block.text === chapter.title) return [];
+  $('reader-content').replaceChildren(...blocks.map(block => {
     if (block.type === 'image') {
       const figure = el('figure', 'reader-image'), image = document.createElement('img');
       image.src = block.src; image.alt = block.alt || ''; image.loading = 'lazy'; image.decoding = 'async'; figure.append(image);
