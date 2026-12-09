@@ -759,7 +759,10 @@ function buildScene(renderer, P, disposables) {
   }
 
   // ---- post ----------------------------------------------------------------------
-  const sceneTarget = keep(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }))
+  const gl = renderer.getContext()
+  const supportedSamples = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)
+  const samples = Array.from(supportedSamples || []).filter(count => count <= 4).reduce((max, count) => Math.max(max, count), 0)
+  const sceneTarget = keep(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples }))
   const postMat = keep(
     new THREE.ShaderMaterial({
       uniforms: {

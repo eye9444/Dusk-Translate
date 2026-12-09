@@ -2,6 +2,19 @@ import {test,expect} from '@playwright/test';
 
 test.use({reducedMotion:'reduce',launchOptions:{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}});
 
+test('sign-in dialog scrolls without a default scrollbar on short screens',async({page})=>{
+  await page.setViewportSize({width:390,height:480});
+  await page.goto('/');
+  await page.locator('#welcome-signup').click();
+  const dialog=page.locator('#auth-dialog');
+  await expect(dialog).toHaveCSS('scrollbar-width','none');
+  const scrolled=await dialog.evaluate(node=>{
+    node.scrollTop=node.scrollHeight;
+    return node.scrollTop;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+});
+
 test('signed-out welcome hides projects and offers authentication',async({page})=>{
   await page.goto('/');await expect(page.locator('#welcome')).toBeVisible();await expect(page.locator('#library')).toBeHidden();
   await page.locator('#welcome-signup').click();await expect(page.locator('#auth-submit')).toHaveText('Create account');
