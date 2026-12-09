@@ -10,6 +10,7 @@ async function openEditor(page){
 }
 
 test('hover comment control remains clickable and uses the theme foreground',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('theme','dusk'));
   const editor=await openEditor(page);
   await page.locator('#theme').evaluate(button=>button.click());
   await expect(editor.locator('body')).toHaveClass(/eclipse/);

@@ -14,6 +14,7 @@ async function inside(locator){
 }
 for(const size of sizes){
   test(`controls remain reachable at ${size.width}x${size.height}`,async({page})=>{
+    await page.addInitScript(()=>localStorage.setItem('theme','dusk'));
     await page.setViewportSize(size);
     await page.goto('/');
     await inside(page.locator('.welcome h1'));
