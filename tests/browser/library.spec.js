@@ -800,3 +800,18 @@ test('editor shortcuts open named tools without interrupting text entry',async({
   await page.keyboard.press('Escape');
   await expect(editor.locator('#host-exports')).toBeFocused();
 });
+
+test('Glossary and translation import retain readable Eclipse hover colours',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('theme','eclipse'));
+  await create(page);
+  const editor=page.frameLocator('#editor');
+  const glossary=editor.getByRole('button',{name:'Glossary',exact:true});
+  await glossary.hover();
+  await expect(glossary).toHaveCSS('color','rgb(232, 232, 232)');
+  await expect(glossary).toHaveCSS('background-color','rgb(13, 13, 13)');
+  await editor.locator('#host-tools').click();
+  const importTranslation=editor.getByRole('button',{name:'Import translation TXT'});
+  await importTranslation.hover();
+  await expect(importTranslation).toHaveCSS('color','rgb(232, 232, 232)');
+  await expect(importTranslation).toHaveCSS('background-color','rgb(13, 13, 13)');
+});

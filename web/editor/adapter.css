@@ -267,6 +267,12 @@ body.eclipse .provider-disclosure .model-picker .btn { border-color: var(--works
 body.eclipse .controls { border-color: var(--workspace-line); }
 body.eclipse .key-bar :is(.workspace-button, .glossary-toggle):hover,
 body.eclipse .key-bar .glossary-toggle.active { color: var(--ink); }
+body.eclipse .key-bar .glossary-toggle:hover,
+body.eclipse #host-tools-popover #btn-import:hover:not(:disabled) {
+  background: var(--aged);
+  border-color: var(--workspace-line);
+  color: var(--ink);
+}
 .workspace-shortcuts h2, #model-import-dialog h2 { font: 600 1.35rem/1.2 system-ui,sans-serif; letter-spacing: -.02em; }
 .workspace-shortcuts .btn, body.eclipse .workspace-shortcuts .btn { border-color: var(--workspace-line); }
 .sidebar { height: 100%; }
@@ -294,3 +300,15 @@ body .ch-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-lin
   .pane { padding-inline: 10px; }
   .src-txt,.tl-out { padding-right: 44px !important; }
 }
+
+.host-menu-popover .workspace-menu-group + .workspace-menu-group {
+  border-top: 1px solid var(--workspace-line);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.workspace-menu-group h2 {
+  margin: 6px 10px 2px;
+  color: var(--muted);
+  font: 600 .72rem/1.4 system-ui, sans-serif;
+}
+.workspace-menu-group button { min-height: 38px; }

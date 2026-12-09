@@ -10,8 +10,15 @@ async function backend(context,state){
     if(url.pathname.endsWith('/user'))return route.fulfill({json:user});
     if(url.pathname.endsWith('/settings'))return route.fulfill({json:{external:{google:true,email:true}}});
     if(url.pathname.endsWith('/logout'))return route.fulfill({status:204});
-    if(url.pathname.endsWith('/rpc/workflow_dashboard'))return route.fulfill({json:{config:{enabled:Boolean(state.workflowEnabled)}}});
-    if(url.pathname.endsWith('/rpc/workflow_published_translations'))return route.fulfill({json:{}});
+    if(url.pathname.endsWith('/rpc/workflow_dashboard'))return route.fulfill({json:{config:{enabled:Boolean(state.workflowEnabled),lead_id:user.id},role:state.workflowEnabled?'lead':null,members:[],chapters:[]}});
+    if(url.pathname.endsWith('/rpc/project_entitlements'))return route.fulfill({json:{tier:'advanced'}});
+    if(url.pathname.endsWith('/rpc/list_project_collaborators'))return route.fulfill({json:[]});
+    if(url.pathname.endsWith('/rpc/workflow_chapter_revisions'))return route.fulfill({json:[{revision_number:1,to_stage:'lead',translation:'Earlier draft'}]});
+    if(url.pathname.endsWith('/rpc/configure_project_workflow')){
+      state.workflowEnabled=req.postDataJSON().workflow_enabled;
+      return route.fulfill({json:null});
+    }
+    if(url.pathname.endsWith('/rpc/workflow_published_translations')){state.publishedReads=(state.publishedReads||0)+1;return route.fulfill({json:{}});}
     if(url.pathname.includes('/storage/v1/object/')){
       if(method==='POST'){state.uploaded=req.postDataBuffer().toString().includes('Original test chapter');return route.fulfill({json:{Key:'books/test'}});}
       return route.fulfill({contentType:'text/plain',body:state.source});
@@ -53,15 +60,34 @@ test('cloud saves original, translation, glossary and position across a fresh br
     await expect(second.frameLocator('#editor').locator('#api-key')).toHaveValue('');
   }finally{await other.close();}
 });
-test('private translation reader explains why completed team drafts are not readable yet',async({page,context})=>{
+test('private reader lists pending chapters and opens the saved translation after workflow is disabled',async({page,context})=>{
   const id='12345678-1234-4234-8234-123456789abc';
   const state={source:'Original text',workflowEnabled:true,row:{
-    id,owner_id:user.id,title:'Team book',file_name:'book.epub',file_path:`${user.id}/${id}/original`,
-    snapshot:{novel:{chapters:[{id:'one',text:'Original text'}]},translations:{one:'Complete draft'}},
+    id,owner_id:user.id,title:'Team book',revision:1,file_name:'book.txt',file_path:`${user.id}/${id}/original`,
+    snapshot:{novel:{chapters:[{id:'one',title:'Opening chapter',text:'Original text'}]},translations:{one:'Complete draft'}},
   }};
   await backend(context,state);await signin(page);
   await page.goto(`/reader?project=${id}&edition=translated`);
-  await expect(page.locator('#library-status')).toContainText('Publish every selected chapter in Team workflow');
+  await expect(page.locator('#library-status')).toContainText('Opening chapter (Translation)');
+  expect(state.publishedReads).toBe(1);
+  await page.goto("/home");
+  await page.getByRole("button",{name:"Resume project"}).click();
+  const editor=page.frameLocator('#editor');
+  await editor.getByRole('button',{name:'Review workflow'}).click();
+  const workflow=page.getByRole('dialog',{name:'Team workflow'});
+  await expect(workflow.locator('#workflow-members')).toContainText('You');
+  await workflow.getByText('Compare revisions').click();
+  await workflow.getByRole('button',{name:'Compare with working translation'}).click();
+  await expect(workflow.locator('.workflow-diff .removed')).toContainText('Earlier draft');
+  await expect(workflow.locator('.workflow-diff .added')).toContainText('Complete draft');
+  await workflow.getByLabel('Use staged review for this project').uncheck();
+  await workflow.getByRole('button',{name:'Save workflow'}).click();
+  await expect(workflow.locator('#workflow-summary')).toContainText('Staged review is not enabled');
+  await workflow.getByRole('button',{name:'Close',exact:true}).click();
+  await page.goto(`/reader?project=${id}&edition=translated`);
+  await expect(page.locator('#reader-content')).toContainText('Complete draft');
+  await expect(page.locator('#reader-status')).toHaveText('Ready to read');
+  expect(state.publishedReads).toBe(1);
 });
 
 test('failed cloud sync retains a resumable local draft and can retry',async({page,context})=>{

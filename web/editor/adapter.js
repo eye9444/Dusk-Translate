@@ -256,7 +256,7 @@ undoFindReplace.disabled=true; updateSpellcheckAction();
 toolMenu.append(menuAction('host-chapters','Manage source chapters','chapters'),localMenuAction('host-dictionary','Japanese dictionary (Yomitan)',showDictionary),spellcheckAction,menuAction('host-images','EPUB images','images'),menuAction('host-find-replace','Find and replace','findReplace'),undoFindReplace,menuAction('host-consistency','Check consistency','consistency'),menuAction('host-export-settings','Choose exported chapters','exportSettings'));
 toolMenu.append(menuAction('host-custom-prompt','Edit prompt','customPrompt'));
 const workflowAction=localMenuAction('host-workflow','Review workflow',()=>send('editor:action',{action:'workflow',chapterId:novel?.chapters?.[cur]?.id,source:novel?.chapters?.[cur]?.text||'',translation:document.getElementById('tl-out').textContent||''}));
-toolMenu.append(workflowAction);
+workflowAction.className='btn workspace-button';
 const editorIdentity = document.createElement('a'); editorIdentity.className = 'host-identity'; editorIdentity.href = '/home'; editorIdentity.title = 'Return to DuskTranslate home'; editorIdentity.setAttribute('aria-label', 'Return to DuskTranslate home');
 // Home belongs to the host application; navigating this iframe nests libraries
 // and leaves every parent editor holding its project lock.
@@ -410,7 +410,7 @@ const commentsQuick = document.createElement('button');
 commentsQuick.type='button';commentsQuick.className='btn workspace-button';commentsQuick.id='host-chapter-comments';
 commentsQuick.textContent='Comments';commentsQuick.hidden=true;
 commentsQuick.onclick=()=>document.getElementById('host-comments')?.click();
-fileActions.append(commentsQuick,exportWrap);
+fileActions.append(commentsQuick,workflowAction,exportWrap);
 controls.prepend(chapterNavigation,translateActions);
 controls.append(fileActions);
 
@@ -528,7 +528,26 @@ function labelShortcuts() {
     if(!control.title)control.title=`${label} (Alt+Shift+${key})`;
   }
 }
-window.addEventListener('DOMContentLoaded',labelShortcuts);
+window.addEventListener('DOMContentLoaded',()=>{
+  const groups = [
+    ['Chapters and files',['btn-import','host-chapters','host-images']],
+    ['Translation',['host-custom-prompt','host-dictionary','host-spellcheck','host-ruby']],
+    ['Review',['host-find-replace','host-undo-find-replace','host-consistency','host-comments']],
+    ['', ['host-shortcuts']],
+  ];
+  for (const [label, ids] of groups) {
+    const group=document.createElement('section');
+    group.className='workspace-menu-group';
+    if(label){
+      const heading=document.createElement('h2');
+      heading.textContent=label;
+      group.append(heading);
+    }
+    group.append(...ids.map(id=>document.getElementById(id)).filter(Boolean));
+    toolMenu.append(group);
+  }
+  labelShortcuts();
+});
 
 const failedTranslations = new Set();
 function renderChapterActions() {
@@ -786,8 +805,13 @@ window.addEventListener('message', async e => {
   if (e.origin !== location.origin || e.source !== parent) return;
   if(e.data.type==='host:quota' && e.data.projectId===projectId){quotaMeterState=e.data.quota;renderQuotaMeter();return;}
   if(e.data.type==='host:entitlements' && e.data.projectId===projectId){setEntitlements(e.data.entitlements);return;}
-  if(e.data.type==='host:workflow-published'&&e.data.projectId===projectId&&e.data.chapterId===novel?.chapters?.[cur]?.id){
-    translations[e.data.chapterId]=String(e.data.translation||'');document.getElementById('tl-out').textContent=translations[e.data.chapterId];updateMark(cur,translations[e.data.chapterId]);updateProg();emit(true);return;
+  if(e.data.type==='host:workflow-published' && e.data.projectId===projectId){
+    const index=novel?.chapters.findIndex(chapter=>chapter.id===e.data.chapterId) ?? -1;
+    if(index<0)return;
+    translations[e.data.chapterId]=String(e.data.translation||'');
+    if(index===cur)document.getElementById('tl-out').textContent=translations[e.data.chapterId];
+    updateMark(index,translations[e.data.chapterId]);
+    updateProg();emit(true);return;
   }
   if (e.data.type === 'host:flush') { emit(true); send('editor:flushed'); return; }
   if (e.data.type === 'host:theme') { document.body.classList.toggle('eclipse', e.data.theme === 'eclipse'); return; }

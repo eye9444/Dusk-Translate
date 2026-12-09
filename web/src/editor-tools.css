@@ -45,3 +45,22 @@ dialog.editor-tool .dictionary-header h2 { margin: 0; }
 dialog.editor-tool .dictionary-footer { display: grid; gap: 4px; font-size: .78rem; }
 dialog.editor-tool:is(.images-dialog,.image-preview-dialog) { padding: 0; }
 dialog.editor-tool :is(.image-dialog-header, .image-dialog-header h2) { margin: 0; }
+
+dialog.editor-tool.workflow-dialog {
+  width: min(960px, calc(100% - 24px));
+}
+.workflow-dialog :is(#workflow-config, #workflow-members, .workflow-current) {
+  border-bottom: 1px solid var(--tool-line);
+  padding-bottom: 14px;
+}
+.workflow-dialog :is(#workflow-members, .workflow-current):empty { display: none; }
+.workflow-dialog .workflow-member { gap: 14px; margin-block: 5px; }
+.workflow-member > span { overflow-wrap: anywhere; }
+.workflow-member select { width: min(100%, 230px); }
+.workflow-history { margin: 12px 0; }
+.workflow-history summary { cursor: pointer; font-weight: 650; margin-bottom: 8px; }
+.workflow-history select { margin-bottom: 8px; }
+.workflow-diff { max-height: 300px; overflow: auto; margin: 8px 0; }
+.workflow-diff > div { display: grid; grid-template-columns: 2ch 1fr; padding: 3px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.workflow-diff .added { background: color-mix(in srgb, #36a16a 23%, var(--paper)); }
+.workflow-diff .removed { background: color-mix(in srgb, #e65c54 23%, var(--paper)); }
