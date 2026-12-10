@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://www.dusktranslate.com">
-    <img src="web/public/brand/novel-suite-readme.png" alt="DuskTranslate novel translation suite" width="100%" />
+    <img src="web/public/brand/readme-hero-animated.gif" alt="DuskTranslate landing page with its animated orange planet and asteroid belt" width="100%" />
   </a>
 </p>
 
@@ -20,12 +20,15 @@ DuskTranslate is a browser-based workspace for translating and managing novels. 
 
 - Japanese, English, Vietnamese, Russian, German, Spanish, Italian, Portuguese, Korean, and Simplified Chinese routes, including supported source-to-English workflows
 - Side-by-side source and translation editing with glossary and custom prompt support
+- Focus mode and linked scrolling for more comfortable chapter editing
 - Local projects through IndexedDB, or private cloud projects when signed in
 - Built-in EPUB reader, backups, public reader links, and EPUB/TXT export
-- Optional team review stages for translators, proof-readers, quality checkers, and leads
+- Optional team review with multiple stage assignments, revision comparison, handoffs, and Lead publication
 - Google AI Studio, OpenRouter, OpenAI, Claude, and compatible HTTPS providers
 
 Japanese-to-English is the primary route. Translation requests use the provider and API key selected by the user; provider charges still apply. Current features are free, and optional [PayPal support](https://paypal.me/eye9444) helps cover hosting and development.
+
+Public reader links use the original EPUB to display translations; anyone with the link can access that original file. Only share books you are comfortable making accessible this way.
 
 ## Typical Workflow
 
