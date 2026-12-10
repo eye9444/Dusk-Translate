@@ -392,3 +392,24 @@ body .ch-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-lin
   white-space:nowrap;
   font:600 .78rem/1.4 system-ui,sans-serif;
 }
+
+:is(.src-txt,.tl-out) {
+  --pane-scroll-thumb: transparent;
+  scrollbar-width:thin;
+  scrollbar-color:var(--pane-scroll-thumb) transparent;
+  scrollbar-gutter:stable;
+}
+:is(.src-txt,.tl-out):is(:hover,:focus-visible) {
+  --pane-scroll-thumb:color-mix(in srgb,var(--ink) 26%,transparent);
+}
+@media (hover:none) {
+  :is(.src-txt,.tl-out) { --pane-scroll-thumb:color-mix(in srgb,var(--ink) 26%,transparent); }
+}
+@media (forced-colors:active) {
+  :is(.src-txt,.tl-out) { scrollbar-color:auto; }
+}
+@supports not (scrollbar-color:transparent transparent) {
+  :is(.src-txt,.tl-out)::-webkit-scrollbar { display:block; width:7px; height:7px; }
+  :is(.src-txt,.tl-out)::-webkit-scrollbar-track { background:transparent; }
+  :is(.src-txt,.tl-out)::-webkit-scrollbar-thumb { background:var(--pane-scroll-thumb); border-radius:4px; }
+}

@@ -476,13 +476,23 @@ test('desktop model settings keep the key tucked away and align the form',async(
   expect(bar.height).toBeLessThanOrEqual(70);
   expect(await editor.locator('.key-bar').evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   expect(await editor.locator('.key-bar').evaluate(element=>getComputedStyle(element,'::after').content)).toBe('none');
-  await editor.locator('#api-key').focus();await expect(editor.locator('#api-key')).toHaveCSS('outline-width','1px');
+  await editor.locator('#api-key').focus();await expect(editor.locator('#api-key')).toHaveCSS('outline-width','2px');
 });
-test('translation actions stay visible while the editor pane scrolls',async({page})=>{
+test('translation actions stay visible while the editor pane scrolls',async({page},testInfo)=>{
   await page.setViewportSize({width:1600,height:900});await create(page,'Sticky translation tools');const editor=page.frameLocator('#editor');
   const pane=editor.locator('.pane:not(.pane-left)'),label=pane.locator('.pane-lbl'),text=editor.locator('#tl-out');
   await editor.locator('#tl-out').evaluate(element=>{element.textContent='A translated paragraph.\n\n'.repeat(180);});
+  await editor.locator('#host-menu').hover();
+  await expect(text).toHaveCSS('scrollbar-width','thin');
+  await expect(text).toHaveCSS('scrollbar-gutter','stable');
+  await expect(text).toHaveCSS('scrollbar-color','rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)');
+  const width=await text.evaluate(element=>element.clientWidth);
+  await text.hover();
+  await expect(text).not.toHaveCSS('scrollbar-color','rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)');
+  expect(await text.evaluate(element=>element.clientWidth)).toBe(width);
   await text.evaluate(element=>{element.scrollTop=240;});
+  expect(await text.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
+  await pane.screenshot({path:testInfo.outputPath('hovered-text-scrollbar.png')});
   await expect(label).toHaveCSS('position','sticky');
   const paneBox=await pane.boundingBox(),labelBox=await label.boundingBox();
   expect(labelBox.y).toBeGreaterThanOrEqual(paneBox.y);expect(labelBox.y).toBeLessThanOrEqual(paneBox.y+25);
