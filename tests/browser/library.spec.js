@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import JSZip from 'jszip';
+test.use({launchOptions:{ignoreDefaultArgs:['--hide-scrollbars']}});
 test.beforeEach(async({context})=>{await context.addInitScript(()=>{sessionStorage.setItem('dusk-guest','true');sessionStorage.setItem('dusk-guest-spending-notice','accepted');});});
 const fixture = { chapters:[{id:'p-001',text:'テストの文章です。Chapter one.',jp_char_count:9},{id:'p-002',text:'次の章の文章です。Chapter two.',jp_char_count:9}] };
 const promptTarget=prompt=>prompt.match(/<TARGET_[^>]+>\n([\s\S]*?)\n<\/TARGET_[^>]+>/)?.[1]||'';
@@ -481,12 +482,13 @@ test('desktop model settings keep the key tucked away and align the form',async(
 test('translation actions stay visible while the editor pane scrolls',async({page},testInfo)=>{
   await page.setViewportSize({width:1600,height:900});await create(page,'Sticky translation tools');const editor=page.frameLocator('#editor');
   const pane=editor.locator('.pane:not(.pane-left)'),label=pane.locator('.pane-lbl'),text=editor.locator('#tl-out');
-  await editor.locator('#tl-out').evaluate(element=>{element.textContent='A translated paragraph.\n\n'.repeat(180);});
+  await editor.locator('#tl-out').evaluate(element=>{element.textContent='A translated paragraph.\n\n'.repeat(48);});
   await editor.locator('#host-menu').hover();
   await expect(text).toHaveCSS('scrollbar-width','thin');
   await expect(text).toHaveCSS('scrollbar-gutter','stable');
   await expect(text).toHaveCSS('scrollbar-color','rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)');
   const width=await text.evaluate(element=>element.clientWidth);
+  expect(await text.evaluate(element=>element.offsetWidth-element.clientWidth)).toBeGreaterThan(0);
   await text.hover();
   await expect(text).not.toHaveCSS('scrollbar-color','rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)');
   expect(await text.evaluate(element=>element.clientWidth)).toBe(width);
