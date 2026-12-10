@@ -772,6 +772,35 @@ test('the library shell is flat in both themes and the logo loads',async({page})
   await expect(page.locator('#theme')).toHaveAttribute('aria-pressed','false');
 });
 
+test('focus mode gives text more room without losing chapter and tool controls',async({page},testInfo)=>{
+  await create(page,'Focus mode test');
+  const editor=page.frameLocator('#editor');
+  const panes=editor.locator('.panes');
+  const focus=editor.locator('#host-focus-mode');
+  const before=await panes.boundingBox();
+  await focus.click();
+  await expect(focus).toHaveText('Exit focus mode');
+  await expect(editor.locator('#workspace-chapter-sidebar')).toBeHidden();
+  await expect(editor.locator('#host-tools')).toBeHidden();
+  const after=await panes.boundingBox();
+  expect(after.width).toBeGreaterThan(before.width);
+  await editor.locator('#btn-next').click();
+  await expect(editor.locator('#src-txt')).toContainText('Chapter two');
+  await editor.getByRole('button',{name:'Show chapters'}).click();
+  await expect(editor.locator('#ch-list')).toBeVisible();
+  await editor.getByRole('button',{name:'Hide chapters'}).click();
+  await editor.getByRole('button',{name:'Show tools'}).click();
+  await expect(editor.locator('#host-tools')).toBeVisible();
+  await editor.getByRole('button',{name:'Hide tools'}).click();
+  await page.screenshot({path:testInfo.outputPath('editor-focus-desktop.png')});
+  await page.setViewportSize({width:390,height:600});
+  await expect(focus).toBeInViewport();
+  await expect(editor.locator('#tl-out')).toBeInViewport();
+  await page.screenshot({path:testInfo.outputPath('editor-focus-mobile.png')});
+  await focus.click();
+  await expect(editor.locator('#host-tools')).toBeVisible();
+});
+
 test('editor shortcuts open named tools without interrupting text entry',async({page})=>{
   await create(page,'Shortcut checks');
   const editor=page.frameLocator('#editor');

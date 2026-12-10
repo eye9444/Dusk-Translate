@@ -179,6 +179,11 @@ for(const [stage,nextStage,action] of [
     await expect.poll(()=>state.row.snapshot.translations.one).toBe(working);
   }else if(stage==='lead'){
     const newerHandoff='Just before dawn, the ferry crossed the harbour.';
+    await editor.getByRole('button',{name:'Minimise review'}).click();
+    await expect(bar).toContainText('Lead review');
+    await expect(handoffChoice).toBeHidden();
+    await editor.getByRole('button',{name:'Expand review'}).click();
+    await expect(handoffChoice).toBeVisible();
     page.once('dialog',dialog=>dialog.accept());
     await handoffChoice.click();
     await expect(editor.locator('#tl-out')).toHaveText(handoff);
@@ -195,6 +200,11 @@ for(const [stage,nextStage,action] of [
     await handoffChoice.click();
     working=newerHandoff;
     expectedRevision=2;
+    await editor.getByRole('button',{name:'Focus mode',exact:true}).click();
+    await expect(advance).toBeHidden();
+    await editor.getByRole('button',{name:'Expand review'}).click();
+    await expect(advance).toBeVisible();
+    await expect(editor.locator('#tl-out')).toHaveText(newerHandoff);
   }else{
     await editor.getByRole('button',{name:'Keep working draft instead'}).click();
   }

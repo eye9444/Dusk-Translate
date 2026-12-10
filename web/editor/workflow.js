@@ -172,10 +172,13 @@
     status.className = 'editor-review-status';
     status.setAttribute('role','status');
     const stage = info?.row?.stage || 'translator';
+    const summary=document.createElement('span');
+    summary.className='editor-review-summary';
+    summary.textContent=message || (info?.config.enabled?stages[stage]:'Staged review is off.');
     status.textContent = message || (info?.config.enabled
       ? `${stages[stage]} · Your roles: ${info.roles.map(role=>stages[role]).join(', ') || 'Unassigned'}`
       : 'Staged review is off.');
-    bar.append(status);
+    bar.append(status,summary,reviewDisclosure);
     if(!message && info?.revisions[0]?.note){
       const note=document.createElement('p');
       note.className='editor-review-note';
@@ -264,6 +267,19 @@
   review.id='host-review-chapter';
   review.hidden=true;
   document.getElementById('host-workflow').before(review);
+  const reviewDisclosure=button('',()=>minimiseReview(!bar.classList.contains('is-minimised')));
+  reviewDisclosure.classList.add('editor-review-disclosure');
+  function minimiseReview(minimised) {
+    bar.classList.toggle('is-minimised',minimised);
+    reviewDisclosure.textContent=minimised?'Expand review':'Minimise review';
+    reviewDisclosure.setAttribute('aria-expanded',String(!minimised));
+  }
+  minimiseReview(false);
+  let reviewBeforeFocus=false;
+  document.addEventListener('dusk:focus-mode',({detail:enabled})=>{
+    if(enabled)reviewBeforeFocus=bar.classList.contains('is-minimised');
+    minimiseReview(enabled || reviewBeforeFocus);
+  });
   function updateReviewVisibility() {
     review.hidden=!cloudProject || !canEdit || !chapterId() || !globalThis.DuskCapabilities?.workflow;
   }

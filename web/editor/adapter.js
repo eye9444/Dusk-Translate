@@ -429,6 +429,68 @@ const mobileQuery = matchMedia('(max-width: 850px)');
 const syncChapterDisclosure = event => { chapterDisclosure.details.open = !event.matches; };
 syncChapterDisclosure(mobileQuery); mobileQuery.addEventListener('change',syncChapterDisclosure);
 
+const focusButton = document.createElement('button');
+const focusTools = document.createElement('button');
+const chapterToggle = document.createElement('button');
+for (const button of [focusButton,focusTools,chapterToggle]) {
+  button.type='button';
+  button.className='btn workspace-button';
+}
+focusButton.id='host-focus-mode';
+focusButton.textContent='Focus mode';
+focusButton.setAttribute('aria-pressed','false');
+focusTools.id='host-focus-tools';
+focusTools.hidden=true;
+setupAndTools.id='workspace-settings-and-tools';
+fileActions.id='workspace-file-actions';
+focusTools.setAttribute('aria-controls',`${setupAndTools.id} ${fileActions.id}`);
+chapterToggle.id='host-chapter-sidebar';
+chapterDisclosure.details.id='workspace-chapter-sidebar';
+chapterToggle.setAttribute('aria-controls',chapterDisclosure.details.id);
+const focusChapter = document.createElement('span');
+focusChapter.className='workspace-focus-chapter';
+focusChapter.hidden=true;
+controls.append(focusChapter,chapterToggle,focusTools,focusButton);
+
+function showFocusTools(show) {
+  if(!show)closePopovers();
+  document.body.classList.toggle('workspace-focus-tools',show);
+  focusTools.setAttribute('aria-expanded',String(show));
+  focusTools.textContent=show?'Hide tools':'Show tools';
+}
+function showChapterSidebar(show) {
+  editorLayout.classList.toggle('workspace-no-chapters',!show);
+  if(mobileQuery.matches)chapterDisclosure.details.open=show;
+  chapterToggle.textContent=show?'Hide chapters':'Show chapters';
+  chapterToggle.setAttribute('aria-expanded',String(show));
+}
+function updateFocusChapter() {
+  const chapter=novel?.chapters?.[cur];
+  focusChapter.textContent=chapter ? (chapter.title || `Chapter ${cur+1}`) : '';
+  focusChapter.title=focusChapter.textContent;
+}
+let sidebarBeforeFocus;
+focusButton.onclick=()=>{
+  const enabled=!document.body.classList.contains('workspace-focus');
+  if(enabled)sidebarBeforeFocus={shown:!editorLayout.classList.contains('workspace-no-chapters'),open:chapterDisclosure.details.open};
+  document.body.classList.toggle('workspace-focus',enabled);
+  showFocusTools(false);
+  showChapterSidebar(!enabled && sidebarBeforeFocus.shown);
+  if(!enabled && mobileQuery.matches)chapterDisclosure.details.open=sidebarBeforeFocus.open;
+  focusButton.textContent=enabled?'Exit focus mode':'Focus mode';
+  focusButton.setAttribute('aria-pressed',String(enabled));
+  focusTools.hidden=focusChapter.hidden=!enabled;
+  updateFocusChapter();
+  document.dispatchEvent(new CustomEvent('dusk:focus-mode',{detail:enabled}));
+};
+focusTools.onclick=()=>showFocusTools(!document.body.classList.contains('workspace-focus-tools'));
+chapterToggle.onclick=()=>showChapterSidebar(editorLayout.classList.contains('workspace-no-chapters'));
+if(!mobileQuery.matches)showChapterSidebar(true);
+mobileQuery.addEventListener('change',()=>{
+  if(document.body.classList.contains('workspace-focus') || !mobileQuery.matches)showChapterSidebar(!editorLayout.classList.contains('workspace-no-chapters'));
+});
+document.addEventListener('dusk:chapter',updateFocusChapter);
+
 function closePopover(trigger, panel, restoreFocus = false) {
   if (panel.hidden) return;
   panel.hidden = true;
@@ -523,6 +585,7 @@ document.addEventListener('keydown',event=>{
   const target=shortcut[3],control=typeof target==='string'?document.getElementById(target):target;
   if(!control || control.hidden || control.disabled || control.closest('.provider-disclosure[hidden]'))return;
   event.preventDefault();
+  if(document.body.classList.contains('workspace-focus') && (setupAndTools.contains(control) || fileActions.contains(control)))showFocusTools(true);
   if (toolMenu.contains(control)) dictionaryButton.focus();
   else if (control===exportTrigger || control===providerSummary || control===glossaryButton) control.focus();
   control.click();
