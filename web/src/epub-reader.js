@@ -160,7 +160,17 @@ function injectTranslation(markup, translation, ruby=[], language='en') {
   return new XMLSerializer().serializeToString(doc);
 }
 
-export async function readEpub(file, fileName = file?.name || 'Untitled EPUB') {
+async function epubPackagePath(zip, state) {
+  const containerEntry = zip.file('META-INF/container.xml');
+  if (!containerEntry) throw new Error('This EPUB is missing its container metadata.');
+  const container = new DOMParser().parseFromString(await (await readEntry(containerEntry, state, MAX_MARKUP_BYTES)).text(), 'application/xml');
+  const opfPath = container.querySelector('rootfile')?.getAttribute('full-path');
+  if (!opfPath) throw new Error('This EPUB does not identify its package file.');
+
+  return archivePath(opfPath);
+}
+
+export async function readEpub(file, fileName = file?.name || 'Untitled EPUB', {sectionTitles} = {}) {
   if (!file || typeof file.arrayBuffer !== 'function') throw new Error('Choose an EPUB file to open in the reader.');
   const zip = await JSZip.loadAsync(file);
   const expanded = Object.values(zip.files).reduce((total, entry) => total + (entry._data?.uncompressedSize || 0), 0);
@@ -168,13 +178,7 @@ export async function readEpub(file, fileName = file?.name || 'Untitled EPUB') {
 
   const state = { bytes:0, nodes:0, imageReferences:0, images:new Map() };
   try {
-  const containerEntry = zip.file('META-INF/container.xml');
-  if (!containerEntry) throw new Error('This EPUB is missing its container metadata.');
-  const container = new DOMParser().parseFromString(await (await readEntry(containerEntry, state, MAX_MARKUP_BYTES)).text(), 'application/xml');
-  const opfPath = container.querySelector('rootfile')?.getAttribute('full-path');
-  if (!opfPath) throw new Error('This EPUB does not identify its package file.');
-
-  const normalizedOpf = archivePath(opfPath);
+  const normalizedOpf = await epubPackagePath(zip, state);
   const opfEntry = zip.file(normalizedOpf);
   if (!opfEntry) throw new Error('This EPUB package file could not be opened.');
   const opf = new DOMParser().parseFromString(await (await readEntry(opfEntry, state, MAX_MARKUP_BYTES)).text(), 'application/xml');
@@ -197,7 +201,8 @@ export async function readEpub(file, fileName = file?.name || 'Untitled EPUB') {
     const blocks = await readerBlocks(markup, path, zip, state);
     const paragraphs = blocks.filter(block => block.type === 'text').map(block => block.text);
     if (!blocks.length) continue;
-    const title = sectionHeading(markup, paragraphs);
+    const id = item.getAttribute('id') || `section-${index + 1}`;
+    const title = sectionTitles?.get(id) || sectionHeading(markup, paragraphs);
     // EPUB spine files are often continuation fragments or illustration pages.
     // Keep them in reading order inside the nearest real titled section.
     if ((!title || !paragraphs.length) && chapters.length) {
@@ -205,7 +210,7 @@ export async function readEpub(file, fileName = file?.name || 'Untitled EPUB') {
       continue;
     }
     if ((!title || !paragraphs.length) && !chapters.length) { pendingBlocks.push(...blocks); continue; }
-    chapters.push({ id: item.getAttribute('id') || `section-${index + 1}`, title: title || `Section ${chapters.length + 1}`, paragraphs, blocks:[...pendingBlocks.splice(0), ...blocks] });
+    chapters.push({ id, title: title || `Section ${chapters.length + 1}`, paragraphs, blocks:[...pendingBlocks.splice(0), ...blocks] });
   }
   if (!chapters.length && pendingBlocks.length) chapters.push({ id:'section-1', title:'Section 1', paragraphs:[], blocks:pendingBlocks });
   if (!chapters.length) throw new Error('No readable chapters were found in this EPUB.');
@@ -216,7 +221,7 @@ export async function readEpub(file, fileName = file?.name || 'Untitled EPUB') {
   }
 }
 
-export async function buildTranslatedEpub(file, snapshot) {
+export async function buildTranslatedEpub(file, snapshot, {translatedSectionsOnly=false}={}) {
   const chapters = snapshot?.novel?.chapters || [];
   const translations = snapshot?.translations || {}, excluded = new Set(snapshot?.exportExcluded || []);
   const selected = chapters.filter(chapter => !excluded.has(chapter.id));
@@ -233,15 +238,26 @@ export async function buildTranslatedEpub(file, snapshot) {
     const translation = translations[chapter.id].replace(/…PARTIAL$/, '').trim();
     zip.file(chapter.xhtmlPath, injectTranslation(await entry.async('string'), translation,snapshot.publishedRuby?.[chapter.id]||[],snapshot.targetLanguage||'en'));
   }
-  const opfPath = snapshot.novel._epubOpfPath;
+  const opfPath = snapshot.novel._epubOpfPath || (translatedSectionsOnly ? await epubPackagePath(zip, {bytes:0}) : null);
   const opfEntry = opfPath && zip.file(opfPath);
+  if(translatedSectionsOnly && !opfEntry)throw new Error('The shared EPUB package is unavailable.');
   if (opfEntry) {
     const targetLanguage=snapshot.targetLanguage||'en';
-    const opf = (await opfEntry.async('string'))
+    let opf = (await opfEntry.async('string'))
       .replace(/page-progression-direction="rtl"/g, 'page-progression-direction="ltr"')
       .replace(/\s*properties="page-spread-(left|right)"/g, '')
       .replace(/<(?:dc:)?language\b[^>]*>[\s\S]*?<\/(?:dc:)?language>/i, match=>match.replace(/>[^<]*</,`>${targetLanguage}<`))
       .replace(/<itemref\b[^>]*\bidref=["']([^"']+)["'][^>]*\/?>(?:<\/itemref>)?/g, (itemref, id) => excluded.has(id) ? '' : itemref);
+    if(translatedSectionsOnly) {
+      // The shared reader admits only spine entries for which it has translated text.
+      const selectedIds=new Set(selected.map(chapter=>chapter.id));
+      const document=new DOMParser().parseFromString(opf,'application/xml');
+      if(document.querySelector('parsererror'))throw new Error('The shared EPUB package is invalid.');
+      for(const ref of Array.from(document.getElementsByTagNameNS('*','itemref'))) {
+        if(!selectedIds.has(ref.getAttribute('idref')))ref.remove();
+      }
+      opf=new XMLSerializer().serializeToString(document);
+    }
     zip.file(opfPath, opf);
   }
   await pruneDeletedEpub(zip,snapshot);

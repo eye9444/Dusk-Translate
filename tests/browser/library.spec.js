@@ -772,6 +772,35 @@ test('the library shell is flat in both themes and the logo loads',async({page})
   await expect(page.locator('#theme')).toHaveAttribute('aria-pressed','false');
 });
 
+test('focus mode gives text more room without losing chapter and tool controls',async({page},testInfo)=>{
+  await create(page,'Focus mode test');
+  const editor=page.frameLocator('#editor');
+  const panes=editor.locator('.panes');
+  const focus=editor.locator('#host-focus-mode');
+  const before=await panes.boundingBox();
+  await focus.click();
+  await expect(focus).toHaveText('Exit focus mode');
+  await expect(editor.locator('#workspace-chapter-sidebar')).toBeHidden();
+  await expect(editor.locator('#host-tools')).toBeHidden();
+  const after=await panes.boundingBox();
+  expect(after.width).toBeGreaterThan(before.width);
+  await editor.locator('#btn-next').click();
+  await expect(editor.locator('#src-txt')).toContainText('Chapter two');
+  await editor.getByRole('button',{name:'Show chapters'}).click();
+  await expect(editor.locator('#ch-list')).toBeVisible();
+  await editor.getByRole('button',{name:'Hide chapters'}).click();
+  await editor.getByRole('button',{name:'Show tools'}).click();
+  await expect(editor.locator('#host-tools')).toBeVisible();
+  await editor.getByRole('button',{name:'Hide tools'}).click();
+  await page.screenshot({path:testInfo.outputPath('editor-focus-desktop.png')});
+  await page.setViewportSize({width:390,height:600});
+  await expect(focus).toBeInViewport();
+  await expect(editor.locator('#tl-out')).toBeInViewport();
+  await page.screenshot({path:testInfo.outputPath('editor-focus-mobile.png')});
+  await focus.click();
+  await expect(editor.locator('#host-tools')).toBeVisible();
+});
+
 test('editor shortcuts open named tools without interrupting text entry',async({page})=>{
   await create(page,'Shortcut checks');
   const editor=page.frameLocator('#editor');
@@ -799,4 +828,43 @@ test('editor shortcuts open named tools without interrupting text entry',async({
   await expect(editor.locator('#btn-epub-export')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(editor.locator('#host-exports')).toBeFocused();
+});
+
+test('closing shortcut help does not steal focus from the next shortcut',async({page})=>{
+  await create(page,'Shortcut focus checks');
+  const editor=page.frameLocator('#editor');
+  const tools=editor.locator('#host-tools');
+  await tools.click();
+  await editor.locator('#host-shortcuts').click();
+  const help=editor.getByRole('dialog',{name:'Keyboard shortcuts'});
+  await expect(help).toBeVisible();
+
+  await help.evaluate(dialog=>new Promise(resolve=>{
+    dialog.addEventListener('close',()=>resolve(),{once:true});
+    dialog.querySelector('button').click();
+    dialog.ownerDocument.activeElement.dispatchEvent(new KeyboardEvent('keydown',{
+      key:'E',code:'KeyE',altKey:true,shiftKey:true,bubbles:true,cancelable:true,
+    }));
+  }));
+  const exports=editor.locator('#host-exports');
+  await expect(exports).toHaveAttribute('aria-expanded','true');
+  await expect(exports).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(exports).toHaveAttribute('aria-expanded','false');
+  await expect(exports).toBeFocused();
+});
+
+test('Glossary and translation import retain readable Eclipse hover colours',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('theme','eclipse'));
+  await create(page);
+  const editor=page.frameLocator('#editor');
+  const glossary=editor.getByRole('button',{name:'Glossary',exact:true});
+  await glossary.hover();
+  await expect(glossary).toHaveCSS('color','rgb(232, 232, 232)');
+  await expect(glossary).toHaveCSS('background-color','rgb(13, 13, 13)');
+  await editor.locator('#host-tools').click();
+  const importTranslation=editor.getByRole('button',{name:'Import translation TXT'});
+  await importTranslation.hover();
+  await expect(importTranslation).toHaveCSS('color','rgb(232, 232, 232)');
+  await expect(importTranslation).toHaveCSS('background-color','rgb(13, 13, 13)');
 });

@@ -255,8 +255,8 @@ const undoFindReplace=localMenuAction('host-undo-find-replace','Undo last replac
 undoFindReplace.disabled=true; updateSpellcheckAction();
 toolMenu.append(menuAction('host-chapters','Manage source chapters','chapters'),localMenuAction('host-dictionary','Japanese dictionary (Yomitan)',showDictionary),spellcheckAction,menuAction('host-images','EPUB images','images'),menuAction('host-find-replace','Find and replace','findReplace'),undoFindReplace,menuAction('host-consistency','Check consistency','consistency'),menuAction('host-export-settings','Choose exported chapters','exportSettings'));
 toolMenu.append(menuAction('host-custom-prompt','Edit prompt','customPrompt'));
-const workflowAction=localMenuAction('host-workflow','Review workflow',()=>send('editor:action',{action:'workflow',chapterId:novel?.chapters?.[cur]?.id,source:novel?.chapters?.[cur]?.text||'',translation:document.getElementById('tl-out').textContent||''}));
-toolMenu.append(workflowAction);
+const workflowAction=localMenuAction('host-workflow','Review workflow',()=>send('editor:action',{action:'workflow'}));
+workflowAction.className='btn workspace-button';
 const editorIdentity = document.createElement('a'); editorIdentity.className = 'host-identity'; editorIdentity.href = '/home'; editorIdentity.title = 'Return to DuskTranslate home'; editorIdentity.setAttribute('aria-label', 'Return to DuskTranslate home');
 // Home belongs to the host application; navigating this iframe nests libraries
 // and leaves every parent editor holding its project lock.
@@ -311,7 +311,14 @@ keyBar.append(setupAndTools);
 const translationActions = document.querySelector('.pane:not(.pane-left) .pane-lbl .acts');
 let linkedScrolling = false;
 try { linkedScrolling = localStorage.getItem('dusk-linked-scrolling') === 'true'; } catch {}
-const linkedScroll = DuskLinkedScroll(document.getElementById('src-txt'), document.getElementById('tl-out'), linkedScrolling);
+const editorSource = document.getElementById('src-txt');
+const editorTranslation = document.getElementById('tl-out');
+let linkedScroll = DuskLinkedScroll(editorSource, editorTranslation, linkedScrolling);
+function linkVisiblePanes(source = editorSource, translation = editorTranslation) {
+  linkedScroll.destroy();
+  linkedScroll = DuskLinkedScroll(source, translation);
+  linkedScroll.setEnabled(linkedScrolling);
+}
 const linkedScrollButton = document.createElement('button');
 linkedScrollButton.type = 'button';
 linkedScrollButton.id = 'host-linked-scroll';
@@ -410,7 +417,7 @@ const commentsQuick = document.createElement('button');
 commentsQuick.type='button';commentsQuick.className='btn workspace-button';commentsQuick.id='host-chapter-comments';
 commentsQuick.textContent='Comments';commentsQuick.hidden=true;
 commentsQuick.onclick=()=>document.getElementById('host-comments')?.click();
-fileActions.append(commentsQuick,exportWrap);
+fileActions.append(commentsQuick,workflowAction,exportWrap);
 controls.prepend(chapterNavigation,translateActions);
 controls.append(fileActions);
 
@@ -421,6 +428,68 @@ const editorMain = editorLayout.querySelector(':scope > div'); editorMain.classL
 const mobileQuery = matchMedia('(max-width: 850px)');
 const syncChapterDisclosure = event => { chapterDisclosure.details.open = !event.matches; };
 syncChapterDisclosure(mobileQuery); mobileQuery.addEventListener('change',syncChapterDisclosure);
+
+const focusButton = document.createElement('button');
+const focusTools = document.createElement('button');
+const chapterToggle = document.createElement('button');
+for (const button of [focusButton,focusTools,chapterToggle]) {
+  button.type='button';
+  button.className='btn workspace-button';
+}
+focusButton.id='host-focus-mode';
+focusButton.textContent='Focus mode';
+focusButton.setAttribute('aria-pressed','false');
+focusTools.id='host-focus-tools';
+focusTools.hidden=true;
+setupAndTools.id='workspace-settings-and-tools';
+fileActions.id='workspace-file-actions';
+focusTools.setAttribute('aria-controls',`${setupAndTools.id} ${fileActions.id}`);
+chapterToggle.id='host-chapter-sidebar';
+chapterDisclosure.details.id='workspace-chapter-sidebar';
+chapterToggle.setAttribute('aria-controls',chapterDisclosure.details.id);
+const focusChapter = document.createElement('span');
+focusChapter.className='workspace-focus-chapter';
+focusChapter.hidden=true;
+controls.append(focusChapter,chapterToggle,focusTools,focusButton);
+
+function showFocusTools(show) {
+  if(!show)closePopovers();
+  document.body.classList.toggle('workspace-focus-tools',show);
+  focusTools.setAttribute('aria-expanded',String(show));
+  focusTools.textContent=show?'Hide tools':'Show tools';
+}
+function showChapterSidebar(show) {
+  editorLayout.classList.toggle('workspace-no-chapters',!show);
+  if(mobileQuery.matches)chapterDisclosure.details.open=show;
+  chapterToggle.textContent=show?'Hide chapters':'Show chapters';
+  chapterToggle.setAttribute('aria-expanded',String(show));
+}
+function updateFocusChapter() {
+  const chapter=novel?.chapters?.[cur];
+  focusChapter.textContent=chapter ? (chapter.title || `Chapter ${cur+1}`) : '';
+  focusChapter.title=focusChapter.textContent;
+}
+let sidebarBeforeFocus;
+focusButton.onclick=()=>{
+  const enabled=!document.body.classList.contains('workspace-focus');
+  if(enabled)sidebarBeforeFocus={shown:!editorLayout.classList.contains('workspace-no-chapters'),open:chapterDisclosure.details.open};
+  document.body.classList.toggle('workspace-focus',enabled);
+  showFocusTools(false);
+  showChapterSidebar(!enabled && sidebarBeforeFocus.shown);
+  if(!enabled && mobileQuery.matches)chapterDisclosure.details.open=sidebarBeforeFocus.open;
+  focusButton.textContent=enabled?'Exit focus mode':'Focus mode';
+  focusButton.setAttribute('aria-pressed',String(enabled));
+  focusTools.hidden=focusChapter.hidden=!enabled;
+  updateFocusChapter();
+  document.dispatchEvent(new CustomEvent('dusk:focus-mode',{detail:enabled}));
+};
+focusTools.onclick=()=>showFocusTools(!document.body.classList.contains('workspace-focus-tools'));
+chapterToggle.onclick=()=>showChapterSidebar(editorLayout.classList.contains('workspace-no-chapters'));
+if(!mobileQuery.matches)showChapterSidebar(true);
+mobileQuery.addEventListener('change',()=>{
+  if(document.body.classList.contains('workspace-focus') || !mobileQuery.matches)showChapterSidebar(!editorLayout.classList.contains('workspace-no-chapters'));
+});
+document.addEventListener('dusk:chapter',updateFocusChapter);
 
 function closePopover(trigger, panel, restoreFocus = false) {
   if (panel.hidden) return;
@@ -502,10 +571,11 @@ const shortcutHelp=localMenuAction('host-shortcuts','Keyboard shortcuts',()=>{
     const hint=document.createElement('kbd');
     name.textContent=label;hint.textContent=`Alt + Shift + ${key}`;keys.append(hint);row.append(name,keys);shortcutList.append(row);
   }
+  // The dialog restores focus to the element that was active when it opened.
+  dictionaryButton.focus();
   shortcutDialog.showModal();
 });
 toolMenu.append(shortcutHelp);
-shortcutDialog.addEventListener('close',()=>dictionaryButton.focus());
 
 document.addEventListener('keydown',event=>{
   if(!readyForSave || event.defaultPrevented || event.isComposing || event.repeat || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey)return;
@@ -515,6 +585,7 @@ document.addEventListener('keydown',event=>{
   const target=shortcut[3],control=typeof target==='string'?document.getElementById(target):target;
   if(!control || control.hidden || control.disabled || control.closest('.provider-disclosure[hidden]'))return;
   event.preventDefault();
+  if(document.body.classList.contains('workspace-focus') && (setupAndTools.contains(control) || fileActions.contains(control)))showFocusTools(true);
   if (toolMenu.contains(control)) dictionaryButton.focus();
   else if (control===exportTrigger || control===providerSummary || control===glossaryButton) control.focus();
   control.click();
@@ -528,7 +599,26 @@ function labelShortcuts() {
     if(!control.title)control.title=`${label} (Alt+Shift+${key})`;
   }
 }
-window.addEventListener('DOMContentLoaded',labelShortcuts);
+window.addEventListener('DOMContentLoaded',()=>{
+  const groups = [
+    ['Chapters and files',['btn-import','host-chapters','host-images']],
+    ['Translation',['host-custom-prompt','host-dictionary','host-spellcheck','host-ruby']],
+    ['Review',['host-find-replace','host-undo-find-replace','host-consistency','host-comments']],
+    ['', ['host-shortcuts']],
+  ];
+  for (const [label, ids] of groups) {
+    const group=document.createElement('section');
+    group.className='workspace-menu-group';
+    if(label){
+      const heading=document.createElement('h2');
+      heading.textContent=label;
+      group.append(heading);
+    }
+    group.append(...ids.map(id=>document.getElementById(id)).filter(Boolean));
+    toolMenu.append(group);
+  }
+  labelShortcuts();
+});
 
 const failedTranslations = new Set();
 function renderChapterActions() {
@@ -698,6 +788,9 @@ translateCurrent = async function(options) {
     activeAttempt={attemptId,chapterId,unlimited:reservation.unlimited};
     if(!reservation.unlimited)heartbeat=setInterval(()=>checkTranslationLease().catch(error=>setStatus(error.message)),60000);
     const promise = originalTranslate(options);emit();completed=await promise===true;
+    if(completed)document.dispatchEvent(new CustomEvent('dusk:machine-translation',{
+      detail:{projectId,chapterId,text:translations[chapterId]},
+    }));
     emit(true);
     if(!reservation.unlimited)await requestLaunch(completed?'commit':'release',{attemptId,chapterId});
   } catch(error) {
@@ -786,9 +879,6 @@ window.addEventListener('message', async e => {
   if (e.origin !== location.origin || e.source !== parent) return;
   if(e.data.type==='host:quota' && e.data.projectId===projectId){quotaMeterState=e.data.quota;renderQuotaMeter();return;}
   if(e.data.type==='host:entitlements' && e.data.projectId===projectId){setEntitlements(e.data.entitlements);return;}
-  if(e.data.type==='host:workflow-published'&&e.data.projectId===projectId&&e.data.chapterId===novel?.chapters?.[cur]?.id){
-    translations[e.data.chapterId]=String(e.data.translation||'');document.getElementById('tl-out').textContent=translations[e.data.chapterId];updateMark(cur,translations[e.data.chapterId]);updateProg();emit(true);return;
-  }
   if (e.data.type === 'host:flush') { emit(true); send('editor:flushed'); return; }
   if (e.data.type === 'host:theme') { document.body.classList.toggle('eclipse', e.data.theme === 'eclipse'); return; }
   if (e.data.type === 'host:status') { saveStatus.textContent=e.data.message || ''; return; }
