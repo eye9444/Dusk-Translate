@@ -170,7 +170,7 @@ async function epubPackagePath(zip, state) {
   return archivePath(opfPath);
 }
 
-export async function readEpub(file, fileName = file?.name || 'Untitled EPUB', {sectionTitles} = {}) {
+export async function readEpub(file, fileName = file?.name || 'Untitled EPUB', {translatedSnapshot} = {}) {
   if (!file || typeof file.arrayBuffer !== 'function') throw new Error('Choose an EPUB file to open in the reader.');
   const zip = await JSZip.loadAsync(file);
   const expanded = Object.values(zip.files).reduce((total, entry) => total + (entry._data?.uncompressedSize || 0), 0);
@@ -190,19 +190,39 @@ export async function readEpub(file, fileName = file?.name || 'Untitled EPUB', {
   if (spine.length > MAX_SPINE_ENTRIES) throw new Error('This EPUB exceeds the reader spine entry limit.');
 
   const chapters = [], pendingBlocks = [];
+  const excluded = new Set(translatedSnapshot?.exportExcluded || []);
+  const sharedChapters = new Map();
+  const omittedPaths = new Set((translatedSnapshot?.deletedChapters || []).map(chapter=>archivePath(chapter.xhtmlPath || '')));
+  for (const chapter of translatedSnapshot?.novel?.chapters || []) {
+    const path = archivePath(chapter.xhtmlPath || '');
+    if (excluded.has(chapter.id)) omittedPaths.add(path);
+    else sharedChapters.set(path,chapter);
+  }
+  const renderedTranslations = new Set();
   for (const [index, itemref] of spine.entries()) {
     const item = manifest.get(itemref.getAttribute('idref'));
     const href = item?.getAttribute('href');
     if (!item || !href) continue;
     const path = archivePath(href, opfDirectory);
+    if (translatedSnapshot && (omittedPaths.has(path) || excluded.has(item.getAttribute('id')))) continue;
     const entry = zip.file(path);
     if (!entry) continue;
-    const markup = await (await readEntry(entry, state, MAX_MARKUP_BYTES)).text();
+    let markup = await (await readEntry(entry, state, MAX_MARKUP_BYTES)).text();
+    const translationChapter = sharedChapters.get(path);
+    if (translationChapter) {
+      const id = translationChapter.id;
+      const text = translatedSnapshot.translations?.[id];
+      if (!text?.trim() || text.endsWith('…PARTIAL') || translatedSnapshot.unfinished?.[id]) continue;
+      markup = injectTranslation(markup,text.trim(),translatedSnapshot.publishedRuby?.[id]||[],translatedSnapshot.targetLanguage||'en');
+      renderedTranslations.add(path);
+    }
     const blocks = await readerBlocks(markup, path, zip, state);
     const paragraphs = blocks.filter(block => block.type === 'text').map(block => block.text);
+    // Keep illustration-only spine pages, but never fall back to untranslated prose.
+    if (translatedSnapshot && !translationChapter && paragraphs.length) continue;
     if (!blocks.length) continue;
-    const id = item.getAttribute('id') || `section-${index + 1}`;
-    const title = sectionTitles?.get(id) || sectionHeading(markup, paragraphs);
+    const id = translationChapter?.id || item.getAttribute('id') || `section-${index + 1}`;
+    const title = translationChapter?.title || (translationChapter ? `Chapter ${chapters.length + 1}` : sectionHeading(markup, paragraphs));
     // EPUB spine files are often continuation fragments or illustration pages.
     // Keep them in reading order inside the nearest real titled section.
     if ((!title || !paragraphs.length) && chapters.length) {
@@ -211,6 +231,9 @@ export async function readEpub(file, fileName = file?.name || 'Untitled EPUB', {
     }
     if ((!title || !paragraphs.length) && !chapters.length) { pendingBlocks.push(...blocks); continue; }
     chapters.push({ id, title: title || `Section ${chapters.length + 1}`, paragraphs, blocks:[...pendingBlocks.splice(0), ...blocks] });
+  }
+  if (translatedSnapshot && (!sharedChapters.size || renderedTranslations.size !== sharedChapters.size)) {
+    throw new Error('A translated chapter could not be matched to the original EPUB spine.');
   }
   if (!chapters.length && pendingBlocks.length) chapters.push({ id:'section-1', title:'Section 1', paragraphs:[], blocks:pendingBlocks });
   if (!chapters.length) throw new Error('No readable chapters were found in this EPUB.');
@@ -221,7 +244,7 @@ export async function readEpub(file, fileName = file?.name || 'Untitled EPUB', {
   }
 }
 
-export async function buildTranslatedEpub(file, snapshot, {translatedSectionsOnly=false}={}) {
+export async function buildTranslatedEpub(file, snapshot) {
   const chapters = snapshot?.novel?.chapters || [];
   const translations = snapshot?.translations || {}, excluded = new Set(snapshot?.exportExcluded || []);
   const selected = chapters.filter(chapter => !excluded.has(chapter.id));
@@ -238,26 +261,15 @@ export async function buildTranslatedEpub(file, snapshot, {translatedSectionsOnl
     const translation = translations[chapter.id].replace(/…PARTIAL$/, '').trim();
     zip.file(chapter.xhtmlPath, injectTranslation(await entry.async('string'), translation,snapshot.publishedRuby?.[chapter.id]||[],snapshot.targetLanguage||'en'));
   }
-  const opfPath = snapshot.novel._epubOpfPath || (translatedSectionsOnly ? await epubPackagePath(zip, {bytes:0}) : null);
+  const opfPath = snapshot.novel._epubOpfPath;
   const opfEntry = opfPath && zip.file(opfPath);
-  if(translatedSectionsOnly && !opfEntry)throw new Error('The shared EPUB package is unavailable.');
   if (opfEntry) {
     const targetLanguage=snapshot.targetLanguage||'en';
-    let opf = (await opfEntry.async('string'))
+    const opf = (await opfEntry.async('string'))
       .replace(/page-progression-direction="rtl"/g, 'page-progression-direction="ltr"')
       .replace(/\s*properties="page-spread-(left|right)"/g, '')
       .replace(/<(?:dc:)?language\b[^>]*>[\s\S]*?<\/(?:dc:)?language>/i, match=>match.replace(/>[^<]*</,`>${targetLanguage}<`))
       .replace(/<itemref\b[^>]*\bidref=["']([^"']+)["'][^>]*\/?>(?:<\/itemref>)?/g, (itemref, id) => excluded.has(id) ? '' : itemref);
-    if(translatedSectionsOnly) {
-      // The shared reader admits only spine entries for which it has translated text.
-      const selectedIds=new Set(selected.map(chapter=>chapter.id));
-      const document=new DOMParser().parseFromString(opf,'application/xml');
-      if(document.querySelector('parsererror'))throw new Error('The shared EPUB package is invalid.');
-      for(const ref of Array.from(document.getElementsByTagNameNS('*','itemref'))) {
-        if(!selectedIds.has(ref.getAttribute('idref')))ref.remove();
-      }
-      opf=new XMLSerializer().serializeToString(document);
-    }
     zip.file(opfPath, opf);
   }
   await pruneDeletedEpub(zip,snapshot);

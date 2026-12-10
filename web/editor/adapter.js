@@ -257,11 +257,12 @@ toolMenu.append(menuAction('host-chapters','Manage source chapters','chapters'),
 toolMenu.append(menuAction('host-custom-prompt','Edit prompt','customPrompt'));
 const workflowAction=localMenuAction('host-workflow','Review workflow',()=>send('editor:action',{action:'workflow'}));
 workflowAction.className='btn workspace-button';
-const editorIdentity = document.createElement('a'); editorIdentity.className = 'host-identity'; editorIdentity.href = '/home'; editorIdentity.title = 'Return to DuskTranslate home'; editorIdentity.setAttribute('aria-label', 'Return to DuskTranslate home');
+const editorIdentity = document.createElement('div'); editorIdentity.className = 'host-identity';
+const editorHome = document.createElement('a'); editorHome.className = 'host-home-link'; editorHome.href = '/home'; editorHome.title = 'Return to DuskTranslate home'; editorHome.setAttribute('aria-label', 'Return to DuskTranslate home');
 // Home belongs to the host application; navigating this iframe nests libraries
 // and leaves every parent editor holding its project lock.
-editorIdentity.target = '_top';
-editorIdentity.onclick = event => {
+editorHome.target = '_top';
+editorHome.onclick = event => {
   if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
   event.preventDefault();
   send('editor:action', {action:'library'});
@@ -270,7 +271,8 @@ const editorLogo = document.createElement('img'); editorLogo.src='/brand/dusk-ma
 const editorTitle = document.createElement('div');
 const editorBrand = document.createElement('span'); editorBrand.textContent='DuskTranslate';
 const projectTitle = document.createElement('strong'); projectTitle.id='host-project-title'; projectTitle.textContent='Opening project';
-editorTitle.append(editorBrand,projectTitle); editorIdentity.append(editorLogo,editorTitle);
+editorHome.append(editorLogo);
+editorTitle.append(editorBrand,projectTitle); editorIdentity.append(editorHome,editorTitle);
 const saveStatus = document.createElement('span'); saveStatus.id='host-save-status'; saveStatus.className='host-save-status'; saveStatus.setAttribute('role','status'); saveStatus.textContent='Opening…';
 keyBar.prepend(editorMenu,editorIdentity);
 const legacyHeader = document.querySelector('header');

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import JSZip from 'jszip';
+test.use({launchOptions:{ignoreDefaultArgs:['--hide-scrollbars']}});
 test.beforeEach(async({context})=>{await context.addInitScript(()=>{sessionStorage.setItem('dusk-guest','true');sessionStorage.setItem('dusk-guest-spending-notice','accepted');});});
 const fixture = { chapters:[{id:'p-001',text:'テストの文章です。Chapter one.',jp_char_count:9},{id:'p-002',text:'次の章の文章です。Chapter two.',jp_char_count:9}] };
 const promptTarget=prompt=>prompt.match(/<TARGET_[^>]+>\n([\s\S]*?)\n<\/TARGET_[^>]+>/)?.[1]||'';
@@ -284,7 +285,7 @@ test('returning home releases the project lock before immediate reopen and delet
 test('editor logo returns to the outer library without nesting apps or retaining project locks',async({page})=>{
   for(const name of ['Logo first','Logo second','Logo third']){
     await create(page,name);
-    await page.frameLocator('#editor').locator('.host-identity').click();
+    await page.frameLocator('#editor').getByRole('link',{name:'Return to DuskTranslate home'}).click();
     await expect(page).toHaveURL(/\/home$/);
     await expect(page.locator('#library')).toBeVisible();
     await expect.poll(()=>page.evaluate(async()=> (await navigator.locks.query()).held.filter(lock=>lock.name.startsWith('dusk-project-')).length)).toBe(0);
@@ -295,7 +296,7 @@ test('editor logo returns to the outer library without nesting apps or retaining
     const card=page.locator('.project-card').filter({has:page.getByRole('heading',{name,exact:true})});
     await card.click();
     await expect(page.frameLocator('#editor').locator('#src-txt')).not.toBeEmpty();
-    await page.frameLocator('#editor').locator('.host-identity').click();
+    await page.frameLocator('#editor').getByRole('link',{name:'Return to DuskTranslate home'}).click();
     await expect(page).toHaveURL(/\/home$/);
     await card.hover();await card.getByRole('button',{name:'Delete',exact:true}).click();
     await page.locator('#manage-submit').click();
@@ -476,13 +477,24 @@ test('desktop model settings keep the key tucked away and align the form',async(
   expect(bar.height).toBeLessThanOrEqual(70);
   expect(await editor.locator('.key-bar').evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   expect(await editor.locator('.key-bar').evaluate(element=>getComputedStyle(element,'::after').content)).toBe('none');
-  await editor.locator('#api-key').focus();await expect(editor.locator('#api-key')).toHaveCSS('outline-width','1px');
+  await editor.locator('#api-key').focus();await expect(editor.locator('#api-key')).toHaveCSS('outline-width','2px');
 });
-test('translation actions stay visible while the editor pane scrolls',async({page})=>{
+test('translation actions stay visible while the editor pane scrolls',async({page},testInfo)=>{
   await page.setViewportSize({width:1600,height:900});await create(page,'Sticky translation tools');const editor=page.frameLocator('#editor');
   const pane=editor.locator('.pane:not(.pane-left)'),label=pane.locator('.pane-lbl'),text=editor.locator('#tl-out');
-  await editor.locator('#tl-out').evaluate(element=>{element.textContent='A translated paragraph.\n\n'.repeat(180);});
+  await editor.locator('#tl-out').evaluate(element=>{element.textContent='A translated paragraph.\n\n'.repeat(48);});
+  await editor.locator('#host-menu').hover();
+  await expect(text).toHaveCSS('scrollbar-width','thin');
+  await expect(text).toHaveCSS('scrollbar-gutter','stable');
+  await expect(text).toHaveCSS('scrollbar-color','rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)');
+  const width=await text.evaluate(element=>element.clientWidth);
+  expect(await text.evaluate(element=>element.offsetWidth-element.clientWidth)).toBeGreaterThan(0);
+  await text.hover();
+  await expect(text).not.toHaveCSS('scrollbar-color','rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)');
+  expect(await text.evaluate(element=>element.clientWidth)).toBe(width);
   await text.evaluate(element=>{element.scrollTop=240;});
+  expect(await text.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
+  await pane.screenshot({path:testInfo.outputPath('hovered-text-scrollbar.png')});
   await expect(label).toHaveCSS('position','sticky');
   const paneBox=await pane.boundingBox(),labelBox=await label.boundingBox();
   expect(labelBox.y).toBeGreaterThanOrEqual(paneBox.y);expect(labelBox.y).toBeLessThanOrEqual(paneBox.y+25);
@@ -780,6 +792,18 @@ test('focus mode gives text more room without losing chapter and tool controls',
   const before=await panes.boundingBox();
   await focus.click();
   await expect(focus).toHaveText('Exit focus mode');
+  await editor.locator('#host-project-title').click();
+  await expect(focus).toBeVisible();
+  await expect(editor.getByRole('link',{name:'Return to DuskTranslate home'})).toHaveCSS('width','30px');
+  await editor.locator('#host-focus-tools').focus();
+  await page.keyboard.press('Tab');
+  await expect(focus).toBeFocused();
+  await expect(focus).toHaveCSS('outline-width','2px');
+  expect(await focus.evaluate(node=>{
+    const probe=document.createElement('span');probe.style.color='var(--accent)';node.append(probe);
+    const matches=getComputedStyle(node).outlineColor===getComputedStyle(probe).color;probe.remove();return matches;
+  })).toBe(true);
+  await page.screenshot({path:testInfo.outputPath('editor-orange-focus.png')});
   await expect(editor.locator('#workspace-chapter-sidebar')).toBeHidden();
   await expect(editor.locator('#host-tools')).toBeHidden();
   const after=await panes.boundingBox();
