@@ -509,10 +509,11 @@ const shortcutHelp=localMenuAction('host-shortcuts','Keyboard shortcuts',()=>{
     const hint=document.createElement('kbd');
     name.textContent=label;hint.textContent=`Alt + Shift + ${key}`;keys.append(hint);row.append(name,keys);shortcutList.append(row);
   }
+  // The dialog restores focus to the element that was active when it opened.
+  dictionaryButton.focus();
   shortcutDialog.showModal();
 });
 toolMenu.append(shortcutHelp);
-shortcutDialog.addEventListener('close',()=>dictionaryButton.focus());
 
 document.addEventListener('keydown',event=>{
   if(!readyForSave || event.defaultPrevented || event.isComposing || event.repeat || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey)return;

@@ -801,6 +801,30 @@ test('editor shortcuts open named tools without interrupting text entry',async({
   await expect(editor.locator('#host-exports')).toBeFocused();
 });
 
+test('closing shortcut help does not steal focus from the next shortcut',async({page})=>{
+  await create(page,'Shortcut focus checks');
+  const editor=page.frameLocator('#editor');
+  const tools=editor.locator('#host-tools');
+  await tools.click();
+  await editor.locator('#host-shortcuts').click();
+  const help=editor.getByRole('dialog',{name:'Keyboard shortcuts'});
+  await expect(help).toBeVisible();
+
+  await help.evaluate(dialog=>new Promise(resolve=>{
+    dialog.addEventListener('close',()=>resolve(),{once:true});
+    dialog.querySelector('button').click();
+    dialog.ownerDocument.activeElement.dispatchEvent(new KeyboardEvent('keydown',{
+      key:'E',code:'KeyE',altKey:true,shiftKey:true,bubbles:true,cancelable:true,
+    }));
+  }));
+  const exports=editor.locator('#host-exports');
+  await expect(exports).toHaveAttribute('aria-expanded','true');
+  await expect(exports).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(exports).toHaveAttribute('aria-expanded','false');
+  await expect(exports).toBeFocused();
+});
+
 test('Glossary and translation import retain readable Eclipse hover colours',async({page})=>{
   await page.addInitScript(()=>localStorage.setItem('theme','eclipse'));
   await create(page);
