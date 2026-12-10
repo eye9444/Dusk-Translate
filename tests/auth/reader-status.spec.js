@@ -4,11 +4,16 @@ import JSZip from 'jszip';
 const token='12345678-1234-4234-8234-123456789abc';
 const chapters=['one','two','three'].map(id=>({id,title:`Chapter ${id}`,text:`Passage ${id}`,xhtmlPath:`${id}.xhtml`}));
 
-async function setupReader(page,{epub=false,failInitial=false,failComments=false,translated=true,publishedOnly=false}={}){
+async function setupReader(page,{epub=false,failInitial=false,failComments=false,translated=true,publishedOnly=false,illustrated=false}={}){
   const translations=translated?Object.fromEntries(chapters.filter(chapter=>!publishedOnly || chapter.id==='two').map(({id})=>[id,'Translation '+id])):{};
   const zip=new JSZip();
   zip.file('META-INF/container.xml','<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>');
-  zip.file('book.opf',`<package><metadata><title>Test book</title></metadata><manifest>${chapters.map(ch=>`<item id="${ch.id}" href="${ch.xhtmlPath}" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map(ch=>`<itemref idref="${ch.id}"/>`).join('')}</spine></package>`);
+  const spineId=chapter=>illustrated?'spine-'+chapter.id:chapter.id;
+  zip.file('book.opf',`<package><metadata><title>Test book</title></metadata><manifest>${illustrated?'<item id="insert" href="insert.xhtml" media-type="application/xhtml+xml"/>':''}${chapters.map(ch=>`<item id="${spineId(ch)}" href="${ch.xhtmlPath}" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${illustrated?'<itemref idref="insert"/>':''}${chapters.map(ch=>`<itemref idref="${spineId(ch)}"/>`).join('')}</spine></package>`);
+  if(illustrated){
+    zip.file('insert.xhtml','<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="insert.png" alt="Original EPUB illustration"/></body></html>');
+    zip.file('insert.png',Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'));
+  }
   for(const chapter of chapters)zip.file(chapter.xhtmlPath,`<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>${chapter.title}</h1><p>${chapter.text}</p></body></html>`);
   const file=epub?await zip.generateAsync({type:'nodebuffer'}):Buffer.from('Synthetic book');
   const state={translations,calls:[],failure:failInitial?'Reader link revoked or suspended':null,hold:null,holdAt:1,held:null,release:null};
@@ -140,4 +145,14 @@ test('the same public EPUB link opens chapter updates and keeps distinct section
   await expect(page.locator('#reader-content')).toContainText('Copper lamps flickered as the ferry approached.');
   await expect(page.locator('#reader-chapters button')).toHaveCount(3);
   await page.screenshot({path:testInfo.outputPath('public-updated.png')});
+});
+
+test('public EPUB uses the original spine and keeps image-only pages with mismatched chapter IDs',async({page})=>{
+  const state=await setupReader(page,{epub:true,illustrated:true,publishedOnly:true});
+  await expect(page.locator('#reader-status')).toHaveText('Ready to read');
+  await expect(page.locator('#reader-content')).toContainText('Translation two');
+  await expect(page.getByAltText('Original EPUB illustration')).toBeVisible();
+  await expect(page.locator('#reader-content')).not.toContainText('Passage');
+  await expect(page.locator('#reader-chapters button')).toHaveCount(1);
+  expect(state.calls).toContain('two');
 });

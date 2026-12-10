@@ -1369,13 +1369,11 @@ async function openSharedReader(token) {
     if (!project.file) throw new Error('This shared project file is unavailable.');
     const translations=project.snapshot?.translations||{};
     const selected=(project.snapshot?.novel?.chapters||[]).filter(chapter=>!project.snapshot.exportExcluded?.includes(chapter.id));
-    const unavailable=selected.filter(chapter=>!translations[chapter.id]?.trim()).map(chapter=>chapter.id);
+    const unavailable=selected.filter(({id})=>!translations[id]?.trim() || translations[id].endsWith('…PARTIAL') || project.snapshot.unfinished?.[id]).map(chapter=>chapter.id);
     if(unavailable.length===selected.length)throw new Error('Finish every selected chapter or publish a chapter before opening this translation.');
     const snapshot={...project.snapshot,exportExcluded:[...(project.snapshot.exportExcluded||[]),...unavailable]};
     if(isEpub(project)){
-      const file=await buildTranslatedEpub(project.file,snapshot,{translatedSectionsOnly:true});
-      const sectionTitles=new Map(selected.map((chapter,index)=>[chapter.id,chapter.title||`Chapter ${index+1}`]));
-      return await presentReader(file,project.fileName,'SHARED TRANSLATED EDITION',null,false,{sectionTitles});
+      return await presentReader(project.file,project.fileName,'SHARED TRANSLATED EDITION',null,false,{translatedSnapshot:snapshot});
     }
     else{prepareReader(project.title,'SHARED TRANSLATED EDITION');readerProject=project;readerBook=snapshotReaderBook(project.title,snapshot,'translated');return await renderReader();}
   } catch (error) {
