@@ -1,10 +1,6 @@
 # DuskTranslate
 
-<p align="center">
-  <a href="https://www.dusktranslate.com">
-    <img src="web/public/brand/readme-hero-animated.gif" alt="DuskTranslate landing page with its animated orange planet and asteroid belt" width="100%" />
-  </a>
-</p>
+https://github.com/user-attachments/assets/a7767a04-cba5-44b0-af78-2676d0fa3849
 
 <p align="center"><strong>Your novel translation suite for MTL, editing, review, and EPUB export.</strong></p>
 
