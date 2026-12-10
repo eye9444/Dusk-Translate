@@ -24,6 +24,7 @@ test('only the Lead can explicitly cover another stage and publication stays at 
   const project='00000000-0000-0000-0000-000000000011';
   const lead='00000000-0000-0000-0000-000000000012';
   const editor='00000000-0000-0000-0000-000000000013';
+  const teammate='00000000-0000-0000-0000-000000000014';
   try{
     await db.query("insert into auth.users(id,email) values ($1,'lead@example.test'),($2,'editor@example.test')",[lead,editor]);
     await db.query("insert into projects(id,owner_id,title,file_name,file_path) values($1,$2,'Novel','book.txt',$3)",[project,lead,`${lead}/${project}/original`]);
@@ -84,5 +85,22 @@ test('only the Lead can explicitly cover another stage and publication stays at 
     assert.equal(updatedDashboard.chapters.find(chapter=>chapter.chapter_id==='claimed').claimed_by,null);
     await asUser(db,editor);
     await assert.rejects(cover('submit',4),/Workflow role required/);
+
+    await asUser(db,lead);
+    await db.query("select set_workflow_member_role($1,$2,'lead')",[project,editor]);
+    await db.query("select set_workflow_member_stages($1,$2,array['translator','qc'])",[project,lead]);
+    await db.query("select set_workflow_member_stages($1,$2,array['proofreader','qc'])",[project,editor]);
+    await assert.rejects(db.query("select set_workflow_member_stages($1,$2,array['qc'])",[project,teammate]),/eligible project editors/);
+    const transferred=(await db.query('select workflow_dashboard($1) as dashboard',[project])).rows[0].dashboard;
+    assert.equal(transferred.config.lead_id,editor);
+    assert.deepEqual(transferred.roles,['qc','translator']);
+    assert.deepEqual(transferred.members.find(member=>member.userId===editor).roles,['proofreader','qc','lead']);
+    await assert.rejects(cover('publish',4),/Your role cannot submit/);
+    await db.query("select set_workflow_member_role($1,$2,'lead')",[project,lead]);
+    const restored=(await db.query('select workflow_dashboard($1) as dashboard',[project])).rows[0].dashboard;
+    assert.deepEqual(restored.roles,['qc','translator','lead']);
+    assert.deepEqual(restored.members.find(member=>member.userId===editor).roles,['proofreader','qc']);
+    await asUser(db,editor);
+    await assert.rejects(db.query("select set_workflow_member_stages($1,$2,array['qc'])",[project,editor]),/Owner or Lead access required/);
   }finally{await db.close();}
 });

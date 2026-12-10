@@ -409,7 +409,7 @@ async function showWorkflow(){
         const assignment=member.roles||(member.role?[member.role]:[]);
         row.append(el('strong','',name));
         const controls=el('div','workflow-role-controls');
-        if(role==='lead'){
+        if(ownerProject || role==='lead'){
           const fields=el('fieldset','workflow-role-options');
           fields.append(el('legend','',`Review stages for ${name}`));
           const options=['translator','proofreader','qc'].map(stage=>{

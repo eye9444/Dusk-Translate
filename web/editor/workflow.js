@@ -42,6 +42,7 @@
   sourceLabel.querySelector('.acts').prepend(sourceSwitch);
   translationLabel.querySelector('.acts').prepend(revisionPicker,diffSwitch);
   let reviewing = false, request = 0, info, baseDraft = '', comparisonRequest = 0;
+  let acceptedHandoff;
   let diffModule;
   const machineVersions = new Map();
   let machineProject;
@@ -119,6 +120,7 @@
     reviewing = false;
     request++;
     info = undefined;
+    acceptedHandoff = undefined;
     clearReferences();
     bar.hidden = true;
     bar.replaceChildren();
@@ -130,8 +132,27 @@
     render('Loading chapter review…');
     send('editor:review-read',{chapterId:chapterId(),request:++request});
   }
+  function handoffKey() {
+    return JSON.stringify([projectId,chapterId(),info.row.current_revision]);
+  }
+  function needsHandoffChoice() {
+    return info?.row?.current_revision > 0 && acceptedHandoff !== handoffKey();
+  }
+  function chooseHandoff(useRevision) {
+    if (!info?.handoff || busy || preparingTranslation || !needsHandoffChoice()) return;
+    const working = translations[chapterId()] || '';
+    if (useRevision) {
+      if (working && working !== info.handoff.translation && !confirm('Replace the working draft with the handoff revision?')) return;
+      void toggleDiff(false);
+      translation.textContent = info.handoff.translation;
+      translation.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    acceptedHandoff = handoffKey();
+    render();
+  }
   function action(operation,extra={}) {
     if (busy || preparingTranslation || !info) return;
+    if (operation !== 'claim' && needsHandoffChoice()) return;
     const text = translations[chapterId()] || '';
     if (['submit','publish'].includes(operation) && (unfinished[chapterId()] || !text.trim() || text.endsWith('…PARTIAL'))) {
       render('Finish the working translation before handing it off.');
@@ -171,13 +192,21 @@
       if(canAct){
         if(!info.row?.claimed_by)bar.append(button('Claim chapter',()=>action('claim')));
         const enabled = key=>key==='proofreader'?info.config.proofreader_enabled:key==='qc'?info.config.qc_enabled:true;
-        const next = order.slice(order.indexOf(stage)+1).find(enabled);
-        const label = stage==='lead'?'Publish chapter':`Send to ${stages[next]}`;
-        const advance=button(covering?`Cover stage and ${label.toLowerCase()}`:label,()=>action(stage==='lead'?'publish':'submit'));
-        advance.classList.add('primary');
-        bar.append(advance);
-        const earlier = order.slice(0,order.indexOf(stage)).filter(enabled);
-        if(earlier.length)bar.append(button('Send back…',()=>showReturn(earlier)));
+        if(needsHandoffChoice()){
+          status.append(info.handoff?' · Choose which text to use before handing off.':' · The current handoff is not available. Refresh review.');
+          if(info.handoff){
+            bar.append(button('Load handoff revision',()=>chooseHandoff(true)));
+            if(translations[chapterId()]?.trim())bar.append(button('Keep working draft instead',()=>chooseHandoff(false)));
+          }
+        }else{
+          const next = order.slice(order.indexOf(stage)+1).find(enabled);
+          const label = stage==='lead'?'Publish chapter':`Send to ${stages[next]}`;
+          const advance=button(covering?`Cover stage and ${label.toLowerCase()}`:label,()=>action(stage==='lead'?'publish':'submit'));
+          advance.classList.add('primary');
+          bar.append(advance);
+          const earlier = order.slice(0,order.indexOf(stage)).filter(enabled);
+          if(earlier.length)bar.append(button('Send back…',()=>showReturn(earlier)));
+        }
         if(stage==='translator' && !info.revisions.some(revision=>revision.base_mtl))bar.append(button('Set base MTL…',showBaseInput));
       } else if(!mine && stage!=='published') status.append(' · Claimed by another teammate');
     }
@@ -245,6 +274,7 @@
   });
   document.addEventListener('dusk:chapter',()=>{
     updateReviewVisibility();
+    acceptedHandoff = undefined;
     if(machineProject!==projectId){machineProject=projectId;machineVersions.clear();}
     baseDraft=machineVersions.get(chapterId())||'';
     if(reviewing)read();
@@ -263,6 +293,8 @@
     }else if(data.type==='host:review-data' && reviewing && data.request===request && data.chapterId===chapterId()){
       if(data.error){info=undefined;clearReferences();render(data.error);return;}
       info={...data,config:data.config||{},revisions:data.revisions||[]};
+      info.handoff=info.revisions.find(revision=>revision.revision_number===info.row?.current_revision && typeof revision.translation==='string');
+      if(info.handoff && info.handoff.translation===(translations[chapterId()]||''))acceptedHandoff=handoffKey();
       baseDraft=info.revisions.find(revision=>revision.base_mtl)?.base_mtl||baseDraft;
       revisionPicker.replaceChildren(new Option('Previous version',''),...info.revisions.map(revision=>
         new Option(`Revision ${revision.revision_number} · ${stages[revision.to_stage]}`,String(revision.revision_number))));

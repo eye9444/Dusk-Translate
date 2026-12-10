@@ -10,7 +10,7 @@ async function backend(context,state){
     if(url.pathname.endsWith('/user'))return route.fulfill({json:user});
     if(url.pathname.endsWith('/settings'))return route.fulfill({json:{external:{google:true,email:true}}});
     if(url.pathname.endsWith('/logout'))return route.fulfill({status:204});
-    if(url.pathname.endsWith('/rpc/workflow_dashboard'))return route.fulfill({json:{config:{enabled:Boolean(state.workflowEnabled),lead_id:user.id,proofreader_enabled:true,qc_enabled:true},role:state.workflowEnabled?(state.reviewRoles?.[0]||'lead'):null,roles:state.workflowEnabled?(state.reviewRoles||['lead',...(state.assignedStages||['qc'])]):[],members:state.members||[],chapters:state.workflowChapter?[state.workflowChapter]:[]}});
+    if(url.pathname.endsWith('/rpc/workflow_dashboard'))return route.fulfill({json:{config:{enabled:Boolean(state.workflowEnabled),lead_id:state.leadId||user.id,proofreader_enabled:true,qc_enabled:true},role:state.workflowEnabled?(state.reviewRoles?.[0]||'lead'):null,roles:state.workflowEnabled?(state.reviewRoles||['lead',...(state.assignedStages||['qc'])]):[],members:state.members||[],chapters:state.workflowChapter?[state.workflowChapter]:[]}});
     if(url.pathname.endsWith('/rpc/project_entitlements'))return route.fulfill({json:{tier:'advanced'}});
     if(url.pathname.endsWith('/rpc/list_project_collaborators'))return route.fulfill({json:[]});
     if(url.pathname.endsWith('/rpc/workflow_chapter_revisions'))return route.fulfill({json:state.revisions||[{revision_number:1,to_stage:'lead',translation:'Earlier draft',base_mtl:'Machine reference for the original'}]});
@@ -74,8 +74,10 @@ test('private reader uses saved translations while team review stays in progress
   await page.setViewportSize({width:1440,height:900});
   await page.addInitScript(()=>localStorage.setItem('theme','eclipse'));
   const id='12345678-1234-4234-8234-123456789abc';
-  const state={source:'Original text',workflowEnabled:true,workflowChapter:{chapter_id:'one',stage:'qc'},
-    members:[{userId:'55555555-5555-4555-8555-555555555555',email:'teammate@example.test',roles:['translator','proofreader']}],
+  const teammate='55555555-5555-4555-8555-555555555555';
+  const state={source:'Original text',workflowEnabled:true,leadId:teammate,reviewRoles:['qc'],
+    workflowChapter:{chapter_id:'one',stage:'qc',current_revision:2},
+    members:[{userId:teammate,email:'teammate@example.test',roles:['translator','proofreader','lead']}],
     revisions:[{revision_number:2,to_stage:'qc',translation:'Earlier draft',base_mtl:'Machine reference for the original'},
       {revision_number:1,to_stage:'proofreader',translation:'First handoff'}],row:{
     id,owner_id:user.id,title:'Team book',revision:1,file_name:'book.txt',file_path:`${user.id}/${id}/original`,
@@ -99,6 +101,7 @@ test('private reader uses saved translations while team review stays in progress
   await expect(workflow.getByRole('group',{name:'Review stages for teammate@example.test'}).getByRole('checkbox',{name:'Translation'})).toBeChecked();
   await workflow.getByRole('group',{name:'Review stages for You'}).getByRole('checkbox',{name:'Proof-reading'}).check();
   await expect.poll(()=>state.assignedStages).toEqual(['proofreader','qc']);
+  await expect(workflow.locator('.workflow-member').filter({hasText:'teammate@example.test'}).locator('.workflow-lead-tag')).toHaveText('Lead');
   await expect(workflow.getByRole('button',{name:'Opening chapter',exact:true})).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('visual-workflow.png')});
   await workflow.getByRole('button',{name:'Opening chapter',exact:true}).click();
@@ -139,9 +142,11 @@ for(const [stage,nextStage,action] of [
   const id='12345678-1234-4234-8234-123456789abc';
   const source='The ferry crossed the harbour before dawn. The lights on the far shore disappeared one by one.';
   const draft='The ferry left before dawn. On the far shore, the lights went out one by one.';
+  const handoff='Before dawn, the ferry crossed the harbour.';
   const isReviewer=stage==='proofreader'||stage==='qc';
   const projectOwner=isReviewer?'55555555-5555-4555-8555-555555555555':user.id;
   const state={source,workflowEnabled:true,reviewRoles:[stage],nextStage,
+    revisions:[{revision_number:1,to_stage:stage,translation:handoff,base_mtl:'Machine reference for the original'}],
     workflowChapter:{chapter_id:'one',stage,current_revision:1},
     row:{id,owner_id:projectOwner,title:'The Lantern Archive',revision:1,file_name:'book.txt',
       project_collaborators:isReviewer?[{user_id:user.id,role:'editor'}]:[],
@@ -151,18 +156,47 @@ for(const [stage,nextStage,action] of [
   await page.getByRole('button',{name:'Resume project'}).click();
   const editor=page.frameLocator('#editor');
   await editor.getByRole('button',{name:'Review chapter',exact:true}).click();
-  await expect(editor.getByRole('button',{name:action,exact:true})).toBeVisible();
+  const advance=editor.getByRole('button',{name:action,exact:true});
+  const handoffChoice=editor.getByRole('button',{name:'Load handoff revision'});
+  await expect(handoffChoice).toBeVisible();
+  await expect(advance).toBeHidden();
+  await expect(editor.locator('#tl-out')).toHaveText(draft);
   if(stage==='qc')await editor.getByRole('button',{name:'Show base MTL'}).click();
   await editor.getByRole('button',{name:'Show changes'}).click();
   await expect(editor.locator('.editor-review-line.added')).toContainText(draft);
   await page.screenshot({path:testInfo.outputPath(`stage-${stage}.png`)});
   const bar=editor.getByRole('region',{name:'Chapter review'});
-  let working=draft;
+  let working=draft,expectedRevision=1;
+  await editor.getByRole('button',{name:'Edit translation'}).click();
   if(isReviewer){
-    await editor.getByRole('button',{name:'Edit translation'}).click();
     working='The ferry left before dawn, and the lights on the far shore went out one by one.';
     await editor.locator('#tl-out').fill(working);
+    page.once('dialog',dialog=>dialog.dismiss());
+    await handoffChoice.click();
+    await expect(editor.locator('#tl-out')).toHaveText(working);
+    await expect(advance).toBeHidden();
+    await editor.getByRole('button',{name:'Keep working draft instead'}).click();
     await expect.poll(()=>state.row.snapshot.translations.one).toBe(working);
+  }else if(stage==='lead'){
+    const newerHandoff='Just before dawn, the ferry crossed the harbour.';
+    page.once('dialog',dialog=>dialog.accept());
+    await handoffChoice.click();
+    await expect(editor.locator('#tl-out')).toHaveText(handoff);
+    await expect.poll(()=>state.row.snapshot.translations.one).toBe(handoff);
+    state.workflowChapter.current_revision=2;
+    await editor.getByRole('button',{name:'Refresh review'}).click();
+    await expect(bar.getByRole('status')).toContainText('The current handoff is not available');
+    await expect(advance).toBeHidden();
+    await expect(editor.locator('#tl-out')).toHaveText(handoff);
+    state.revisions.unshift({revision_number:2,to_stage:'lead',translation:newerHandoff});
+    await editor.getByRole('button',{name:'Refresh review'}).click();
+    await expect(handoffChoice).toBeVisible();
+    page.once('dialog',dialog=>dialog.accept());
+    await handoffChoice.click();
+    working=newerHandoff;
+    expectedRevision=2;
+  }else{
+    await editor.getByRole('button',{name:'Keep working draft instead'}).click();
   }
   if(stage==='qc'){
     await editor.getByRole('button',{name:'Send back…'}).click();
@@ -178,8 +212,8 @@ for(const [stage,nextStage,action] of [
     await expect(bar).toContainText(`Handoff note: ${note}`);
     return;
   }
-  await editor.getByRole('button',{name:action,exact:true}).click();
-  await expect.poll(()=>state.action?.payload).toMatchObject({expectedRevision:1,translation:working});
+  await advance.click();
+  await expect.poll(()=>state.action?.payload).toMatchObject({expectedRevision,translation:working});
   await expect(bar.getByRole('status')).toContainText(
     {proofreader:'Proof-reading',qc:'Quality check',lead:'Lead review',published:'Published'}[nextStage],
   );

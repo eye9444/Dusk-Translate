@@ -17,12 +17,14 @@ revoke all on function public.workflow_roles_for(uuid,uuid) from public,anon,aut
 
 create function public.set_workflow_member_stages(target_project uuid,target_user uuid,new_stages text[]) returns void
 language plpgsql security definer set search_path='' as $$
-declare actor uuid:=auth.uid();
+declare actor uuid:=auth.uid(); current_lead uuid;
 begin
- perform 1 from public.project_workflows where project_id=target_project for update;
+ select lead_id into current_lead from public.project_workflows where project_id=target_project and enabled for update;
  if actor is null or not public.project_actor_can_edit(target_project,actor)
-    or public.workflow_role_for(target_project,actor) is distinct from 'lead' then
-   raise exception 'Lead access required';
+    or current_lead is null or (actor is distinct from current_lead and not exists(
+      select 1 from public.projects where id=target_project and owner_id=actor
+    )) then
+   raise exception 'Owner or Lead access required';
  end if;
  if new_stages is null or not (new_stages <@ array['translator','proofreader','qc'])
     or array_position(new_stages,null) is not null then
@@ -137,10 +139,15 @@ end; $$;
 
 create or replace function public.set_workflow_member_role(target_project uuid,target_user uuid,new_role text) returns void
 language plpgsql security definer set search_path='' as $$
-declare actor uuid:=auth.uid();
+declare actor uuid:=auth.uid(); current_lead uuid;
 begin
- perform 1 from public.project_workflows where project_id=target_project for update;
- if actor is null or not public.project_actor_can_edit(target_project,actor) or public.workflow_role_for(target_project,actor) is distinct from 'lead' then raise exception 'Lead access required'; end if;
+ select lead_id into current_lead from public.project_workflows where project_id=target_project and enabled for update;
+ if actor is null or not public.project_actor_can_edit(target_project,actor)
+    or current_lead is null or (actor is distinct from current_lead and not exists(
+      select 1 from public.projects where id=target_project and owner_id=actor
+    )) then
+   raise exception 'Owner or Lead access required';
+ end if;
  if new_role not in ('translator','proofreader','qc','lead') then raise exception 'Invalid workflow role'; end if;
  if new_role<>'lead' and exists(select 1 from public.project_workflows where project_id=target_project and lead_id=target_user) then raise exception 'Appoint another Lead before changing this role'; end if;
  if public.launch_tier(target_user)<>'advanced' then raise exception 'Every workflow member needs Teams'; end if;
