@@ -24,7 +24,7 @@ body.eclipse { --muted:#aaa090; }
 .host-identity{text-decoration:none;color:inherit}
 @media(max-width:850px){.key-bar{padding:8px;flex-wrap:wrap}.host-identity{flex:1;border-right:0}.key-bar>label{margin-left:0}}
 /* Keep controls keyboard-visible without an orange frame that changes shape. */
-:focus-visible,button:focus,input:focus,select:focus,a:focus{outline:1px solid var(--muted);outline-offset:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tl-out:focus-visible{outline:none}.pane:has(.tl-out:focus){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 68%,transparent)}
 .src-txt,.ch-title{user-select:text;-webkit-user-select:text}
 .find-navigator{display:flex;align-items:center;gap:4px}.find-navigator[hidden]{display:none}.find-navigator output{min-width:38px;text-align:center;font:9px 'DM Mono',monospace;color:var(--muted)}.find-navigator .btn{min-width:25px;padding:4px 6px}.find-navigator .btn:last-child{padding-inline:7px}
@@ -49,7 +49,6 @@ body.view-only #btn-tl,body.view-only #btn-abort,body.view-only #btn-import,body
 .collaborator-avatar{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:none;border:2px solid #888;border-radius:50%;font:11px 'DM Mono',monospace;color:var(--ink);background:var(--panel);position:relative}
 .collaborator-avatar[data-online="true"]{border-color:#42b978}
 .collaborator-avatar[data-active="true"]::after{content:'';position:absolute;right:-3px;bottom:-2px;width:8px;height:8px;border-radius:50%;background:#42b978;border:2px solid var(--panel)}
-.collaborator-avatar:focus-visible{outline:1px solid var(--ink);outline-offset:2px}
 .presence-unavailable{font:10px 'DM Mono',monospace;color:var(--muted)}
 #collaborator-cursors{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}
 .collaborator-caret{position:absolute;border-left:2px solid #42b978;pointer-events:none}
@@ -110,6 +109,9 @@ body { --workspace-line: color-mix(in srgb, var(--ink) 15%, var(--panel)); }
 .key-bar, body.eclipse .key-bar { border-bottom: 1px solid var(--workspace-line); }
 .key-bar { min-height: 60px; gap: 12px; padding: 9px 16px; }
 .host-identity { flex: 1; min-width: 90px; max-width: none; border: 0; }
+.host-home-link { display:block; flex:none; border-radius:8px; }
+.host-home-link img { display:block; }
+.host-home-link:focus-visible { outline-offset:-2px; }
 .host-header-actions { flex-wrap: nowrap; }
 .key-bar .host-save-status:empty { display: none; }
 .key-bar .host-save-status { display: block; font-size: .73rem; }
@@ -136,6 +138,7 @@ body { --workspace-line: color-mix(in srgb, var(--ink) 15%, var(--panel)); }
   font: 600 .8rem/1.25 system-ui, sans-serif;
   letter-spacing: normal;
   text-transform: none;
+  transition-property: background-color, border-color;
 }
 .controls .btn:not(.primary, .danger), .pane-lbl .btn, .key-bar :is(.workspace-button, .glossary-toggle), .provider-disclosure > summary {
   border: 1px solid var(--workspace-line);
@@ -149,7 +152,7 @@ body .key-bar .glossary-toggle.active,
 body .key-bar .workspace-button[aria-expanded="true"],
 .provider-disclosure[open] > summary { background: var(--aged); border-color: var(--muted); }
 body :is(.controls, .pane-lbl, .key-bar) .btn:not(.primary, .danger, :disabled):hover,
-.key-bar .glossary-toggle:hover, .provider-disclosure > summary:hover { background: var(--aged); }
+.key-bar .glossary-toggle:hover, .provider-disclosure > summary:hover { background: var(--aged); color:var(--ink); }
 .workspace-chapter-nav .btn { min-width: 33px; font-size: 1rem; }
 .provider-disclosure { display: block; position: relative; flex: none; }
 .provider-disclosure > summary { list-style: none; cursor: pointer; white-space: nowrap; }

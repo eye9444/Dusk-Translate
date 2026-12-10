@@ -284,7 +284,7 @@ test('returning home releases the project lock before immediate reopen and delet
 test('editor logo returns to the outer library without nesting apps or retaining project locks',async({page})=>{
   for(const name of ['Logo first','Logo second','Logo third']){
     await create(page,name);
-    await page.frameLocator('#editor').locator('.host-identity').click();
+    await page.frameLocator('#editor').getByRole('link',{name:'Return to DuskTranslate home'}).click();
     await expect(page).toHaveURL(/\/home$/);
     await expect(page.locator('#library')).toBeVisible();
     await expect.poll(()=>page.evaluate(async()=> (await navigator.locks.query()).held.filter(lock=>lock.name.startsWith('dusk-project-')).length)).toBe(0);
@@ -295,7 +295,7 @@ test('editor logo returns to the outer library without nesting apps or retaining
     const card=page.locator('.project-card').filter({has:page.getByRole('heading',{name,exact:true})});
     await card.click();
     await expect(page.frameLocator('#editor').locator('#src-txt')).not.toBeEmpty();
-    await page.frameLocator('#editor').locator('.host-identity').click();
+    await page.frameLocator('#editor').getByRole('link',{name:'Return to DuskTranslate home'}).click();
     await expect(page).toHaveURL(/\/home$/);
     await card.hover();await card.getByRole('button',{name:'Delete',exact:true}).click();
     await page.locator('#manage-submit').click();
@@ -780,6 +780,18 @@ test('focus mode gives text more room without losing chapter and tool controls',
   const before=await panes.boundingBox();
   await focus.click();
   await expect(focus).toHaveText('Exit focus mode');
+  await editor.locator('#host-project-title').click();
+  await expect(focus).toBeVisible();
+  await expect(editor.getByRole('link',{name:'Return to DuskTranslate home'})).toHaveCSS('width','30px');
+  await editor.locator('#host-focus-tools').focus();
+  await page.keyboard.press('Tab');
+  await expect(focus).toBeFocused();
+  await expect(focus).toHaveCSS('outline-width','2px');
+  expect(await focus.evaluate(node=>{
+    const probe=document.createElement('span');probe.style.color='var(--accent)';node.append(probe);
+    const matches=getComputedStyle(node).outlineColor===getComputedStyle(probe).color;probe.remove();return matches;
+  })).toBe(true);
+  await page.screenshot({path:testInfo.outputPath('editor-orange-focus.png')});
   await expect(editor.locator('#workspace-chapter-sidebar')).toBeHidden();
   await expect(editor.locator('#host-tools')).toBeHidden();
   const after=await panes.boundingBox();

@@ -94,6 +94,12 @@ test('private reader uses saved translations while team review stays in progress
   await page.goto('/home');
   await page.getByRole('button',{name:'Resume project'}).click();
   const editor=page.frameLocator('#editor');
+  for(const name of ['Review chapter','Review workflow','Export']){
+    const control=editor.getByRole('button',{name,exact:true});
+    await control.hover();
+    expect(await control.evaluate(node=>getComputedStyle(node).color)).toBe(await editor.locator('body').evaluate(node=>getComputedStyle(node).color));
+    await control.screenshot({path:testInfo.outputPath(`hover-${name.toLowerCase().replaceAll(' ','-')}.png`)});
+  }
   await editor.getByRole('button',{name:'Review workflow'}).click();
   const workflow=page.getByRole('dialog',{name:'Team workflow'});
   await expect(workflow.locator('#workflow-members')).toContainText('You');
