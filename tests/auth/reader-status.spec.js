@@ -4,17 +4,17 @@ import JSZip from 'jszip';
 const token='12345678-1234-4234-8234-123456789abc';
 const chapters=['one','two','three'].map(id=>({id,title:`Chapter ${id}`,text:`Passage ${id}`,xhtmlPath:`${id}.xhtml`}));
 
-async function setupReader(page,{epub=false,failInitial=false,failComments=false,translated=true}={}){
-  const translations=translated?Object.fromEntries(chapters.map(({id})=>[id,'Translation '+id])):{};
+async function setupReader(page,{epub=false,failInitial=false,failComments=false,translated=true,publishedOnly=false}={}){
+  const translations=translated?Object.fromEntries(chapters.filter(chapter=>!publishedOnly || chapter.id==='two').map(({id})=>[id,'Translation '+id])):{};
   const zip=new JSZip();
   zip.file('META-INF/container.xml','<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>');
   zip.file('book.opf',`<package><metadata><title>Test book</title></metadata><manifest>${chapters.map(ch=>`<item id="${ch.id}" href="${ch.xhtmlPath}" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map(ch=>`<itemref idref="${ch.id}"/>`).join('')}</spine></package>`);
   for(const chapter of chapters)zip.file(chapter.xhtmlPath,`<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>${chapter.title}</h1><p>${chapter.text}</p></body></html>`);
   const file=epub?await zip.generateAsync({type:'nodebuffer'}):Buffer.from('Synthetic book');
-  const state={calls:[],failure:failInitial?'Reader link revoked or suspended':null,hold:null,holdAt:1,held:null,release:null};
+  const state={translations,calls:[],failure:failInitial?'Reader link revoked or suspended':null,hold:null,holdAt:1,held:null,release:null};
   await page.route('https://dusk-test.supabase.co/**',async route=>{
     const url=new URL(route.request().url());
-    if(url.pathname.endsWith('/rpc/open_public_reader_link'))return route.fulfill({json:[{project_id:'book',title:'Test book',file_name:epub?'book.epub':'book.txt',file_path:'owner/book/original',snapshot:{novel:{projectType:'web-novel',chapters},translations}}]});
+    if(url.pathname.endsWith('/rpc/open_public_reader_link'))return route.fulfill({json:[{project_id:'book',title:'Test book',file_name:epub?'book.epub':'book.txt',file_path:'owner/book/original',snapshot:{novel:{projectType:'web-novel',chapters,_epubOpfPath:publishedOnly?undefined:'book.opf'},translations:state.translations}}]});
     if(url.pathname.includes('/storage/v1/object/'))return route.fulfill({body:file,contentType:epub?'application/epub+zip':'text/plain'});
     if(url.pathname.endsWith('/rpc/list_reader_comments')){
       const chapter=route.request().postDataJSON().target_chapter;
@@ -113,4 +113,31 @@ test('leaving the reader invalidates a pending chapter request',async({page})=>{
   await expect(page.locator('#reader')).toBeHidden();
   await expect(page.locator('#welcome')).toBeVisible();
   await expect(page).not.toHaveURL(/\/reader/);
+});
+
+for(const epub of [false,true])test(`public ${epub?'EPUB':'web novel'} reads published chapters without exposing missing chapters`,async({page},testInfo)=>{
+  await setupReader(page,{epub,publishedOnly:true});
+  await expect(page.locator('#reader-status')).toHaveText('Ready to read');
+  await expect(page.locator('#reader-content')).toContainText('Translation two');
+  await expect(page.locator('#reader-content')).not.toContainText('Passage');
+  await expect(page.locator('#reader-chapters button')).toHaveCount(1);
+  await page.screenshot({path:testInfo.outputPath(epub?'public-epub.png':'public-web-novel.png')});
+});
+
+test('the same public EPUB link opens chapter updates and keeps distinct sections',async({page},testInfo)=>{
+  const state=await setupReader(page,{epub:true});
+  state.translations={one:'The ferry left in the dark.',two:'Copper lamps lit the pier.',three:'At last the rain eased.'};
+  await page.reload();
+  await expect(page.locator('#reader-content')).toContainText('The ferry left in the dark.');
+  await expect(page.locator('#reader-chapters button')).toHaveCount(3);
+  await page.getByRole('button',{name:'Read section 1: Chapter two',exact:true}).click();
+  await expect(page.locator('#reader-content')).toContainText('Copper lamps lit the pier.');
+  await page.screenshot({path:testInfo.outputPath('public-preliminary.png')});
+  state.translations.two='Copper lamps flickered as the ferry approached.';
+  await page.reload();
+  await expect(page.locator('#reader-content')).toContainText('The ferry left in the dark.');
+  await page.getByRole('button',{name:'Read section 1: Chapter two',exact:true}).click();
+  await expect(page.locator('#reader-content')).toContainText('Copper lamps flickered as the ferry approached.');
+  await expect(page.locator('#reader-chapters button')).toHaveCount(3);
+  await page.screenshot({path:testInfo.outputPath('public-updated.png')});
 });

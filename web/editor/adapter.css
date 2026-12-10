@@ -312,3 +312,46 @@ body .ch-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-lin
   font: 600 .72rem/1.4 system-ui, sans-serif;
 }
 .workspace-menu-group button { min-height: 38px; }
+
+.editor-review-bar {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 10px;
+  padding:8px 16px;
+  background:var(--panel);
+  border-bottom:1px solid var(--workspace-line);
+}
+.editor-review-bar[hidden], .pane > [hidden] { display:none !important; }
+.editor-review-status {
+  flex:1 1 15ch;
+  font:600 .8rem/1.4 system-ui,sans-serif;
+  color:var(--ink);
+}
+.editor-review-note { flex-basis:100%; order:1; margin:0; color:var(--muted); overflow-wrap:anywhere; }
+.editor-review-bar .btn:not(.primary), .editor-review-version {
+  background:var(--paper);
+  border:1px solid var(--workspace-line);
+  color:var(--ink);
+}
+.editor-review-bar .btn:not(.primary):hover { background:var(--aged); }
+.editor-review-bar .btn, .editor-review-version {
+  font:600 .78rem/1.2 system-ui,sans-serif;
+  text-transform:none;
+  letter-spacing:normal;
+  min-height:34px;
+  border-radius:6px;
+}
+.editor-review-reference {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.pane-lbl.showing-review-reference .acts :is(button[onclick^="copy"], #host-translation-more) { display:none; }
+.pane-lbl .editor-review-version { max-width:min(24ch,100%); padding-inline:6px; }
+.pane-lbl .btn[aria-pressed="true"] { color:var(--ink); background:var(--aged); }
+.editor-review-line { display:grid; grid-template-columns:2ch minmax(0,1fr); padding:0 8px; }
+.editor-review-line.added { background:color-mix(in srgb, #36a16a 23%, var(--paper)); }
+.editor-review-line.removed { background:color-mix(in srgb, #e65c54 23%, var(--paper)); }
+.editor-review-line.removed > :last-child { text-decoration:line-through; }
+.workspace-shortcuts textarea { display:block; width:100%; min-height:90px; margin:12px 0; resize:vertical; }
+.editor-reference-label { color:var(--accent); font-weight:700; }

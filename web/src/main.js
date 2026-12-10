@@ -1,4 +1,3 @@
-import { revisionDiff } from './workflow-diff.js';
 import './style.css';
 import './glass.css';
 import './welcome.css';
@@ -247,24 +246,11 @@ function textExport(snapshot) {
     return translation ? [`${'─'.repeat(60)}\n[${chapter.id}]\n${'─'.repeat(60)}\n\n${translation}`] : [];
   }).join('\n\n');
 }
-async function workflowExportSnapshot(project,{forReader=false}={}){
+async function workflowExportSnapshot(project){
   if(!project||!isCloud(project))return project?.snapshot;
   const state=await remote.workflow(project.id);
   if(state.config?.enabled!==true)return project.snapshot;
-  const snapshot={...project.snapshot,translations:await remote.workflowPublished(project.id)};
-  if(forReader){
-    const excluded=new Set(snapshot.exportExcluded||[]);
-    const selected=(snapshot.novel?.chapters||[]).filter(chapter=>!excluded.has(chapter.id));
-    if(!selected.length)throw new Error('Select at least one chapter in Export settings before opening the translation.');
-    const pending=selected.filter(chapter=>!snapshot.translations?.[chapter.id]?.trim());
-    if(pending.length){
-      const stages=new Map((state.chapters||[]).map(item=>[item.chapter_id,item.stage]));
-      const labels=pending.slice(0,3).map(chapter=>`${chapter.title||chapter.id} (${workflowStages[stages.get(chapter.id)||'translator']||'publication pending'})`);
-      const remaining=pending.length-labels.length;
-      throw new Error(`Publish every selected chapter in Team workflow before opening the translation. Waiting on ${labels.join(', ')}${remaining ? ` and ${remaining} more` : ''}.`);
-    }
-  }
-  return snapshot;
+  return {...project.snapshot,translations:await remote.workflowPublished(project.id)};
 }
 function showExportSettings() {
   if (!active?.snapshot?.novel) return;
@@ -373,13 +359,13 @@ async function showCustomInstructions(){
 }
 const workflowStages={translator:'Translation',proofreader:'Proof-reading',qc:'Quality check',lead:'Lead review',published:'Published'};
 let workflowView=0;
-async function showWorkflow(context={}){
+async function showWorkflow(){
   const project=active;if(!project||!isCloud(project))return announceSave('Team workflow is available for cloud projects.');
   const dialog=$('workflow-dialog'),error=$('workflow-error'),account=user;
   if(dialog.open || !account || project.accessRole==='viewer')return;
   const view=++workflowView;
   const currentView=()=>view===workflowView && dialog.open && active===project && user?.id===account.id;
-  for(const id of ['workflow-members','workflow-current','workflow-queue'])$(id).replaceChildren();
+  for(const id of ['workflow-members','workflow-stages','workflow-queue'])$(id).replaceChildren();
   $('workflow-config').hidden=true;
   $('workflow-config').querySelector('[type=submit]').disabled=false;
   $('workflow-summary').textContent='Loading review workflow…';
@@ -391,7 +377,10 @@ async function showWorkflow(context={}){
     const data=await remote.workflow(project.id),config=data.config,role=data.role;
     if(!currentView() || request!==revisionRequest)return;
     if(typeof expectedEnabled==='boolean' && (config?.enabled===true)!==expectedEnabled)throw new Error('The saved workflow setting could not be confirmed. Reopen Team workflow and try again.');
-    $('workflow-summary').textContent=config?.enabled?`Your role: ${workflowStages[role]||'Not assigned'} · Translator → ${config.proofreader_enabled?'Proof-reader → ':''}${config.qc_enabled?'Quality Checker → ':''}Lead → Published`:'Staged review is not enabled. Ordinary live collaboration remains active.';
+    const roles=data.roles||(role?[role]:[]);
+    const stages=['translator',...(config?.proofreader_enabled?['proofreader']:[]),...(config?.qc_enabled?['qc']:[]),'lead','published'];
+    $('workflow-summary').textContent=config?.enabled?`Your roles: ${roles.map(role=>workflowStages[role]).join(', ')||'Not assigned'}`:'Staged review is off. Live collaboration remains active.';
+    $('workflow-stages').replaceChildren(...(config?.enabled?stages.map(stage=>el('li','',workflowStages[stage])):[]));
     const ownerProject=project.owner===account.id,form=$('workflow-config');form.hidden=!ownerProject;
     $('workflow-enabled').checked=config?.enabled||false;$('workflow-proofreader').checked=config?.proofreader_enabled??true;$('workflow-qc').checked=config?.qc_enabled??true;
     form.onsubmit=async event=>{
@@ -402,7 +391,10 @@ async function showWorkflow(context={}){
       try{
         const enabled=$('workflow-enabled').checked;
         await remote.configureWorkflow(project.id,enabled,$('workflow-proofreader').checked,$('workflow-qc').checked,config?.lead_id);
-        if(currentView())await refresh(enabled);
+        if(currentView()){
+          await refresh(enabled);
+          editorWorkflowMessage(project,{type:'host:review-changed'});
+        }
       }catch(e){if(currentView())error.textContent=errorMessage(e);}
       finally{if(currentView())submit.disabled=false;}
     };
@@ -410,39 +402,43 @@ async function showWorkflow(context={}){
     if(config?.enabled){
       const roster=new Map((data.members||[]).map(item=>[item.userId,item]));
       const self=roster.get(account.id);
-      roster.set(account.id,{...self,userId:account.id,role});
-      if(ownerProject){
-        try{
-          const collaborators=await remote.collaborators(project.id);
-          if(!currentView() || request!==revisionRequest)return;
-          for(const member of collaborators){
-            if(member.role==='editor' && !roster.has(member.user_id))roster.set(member.user_id,{userId:member.user_id,email:member.email});
-          }
-        }catch(e){if(currentView())error.textContent=errorMessage(e);}
-      }
-      if(!currentView() || request!==revisionRequest)return;
+      roster.set(account.id,{...self,userId:account.id,roles});
       for(const member of roster.values()){
         const row=el('div','workflow-member');
         const name=member.userId===account.id?'You':member.email||member.userId;
-        row.append(el('span','',name));
-        if(role==='lead' && member.userId!==config.lead_id && member.role!=='lead'){
-          const select=document.createElement('select');
-          select.setAttribute('aria-label',`Workflow role for ${name}`);
-          for(const value of ['', 'translator','proofreader','qc','lead']){
-            const option=el('option','',workflowStages[value]||'Unassigned');
-            option.value=value;option.disabled=!value;select.append(option);
-          }
-          select.value=member.role||'';
-          select.onchange=async()=>{
-            if(select.value==='lead' && !confirm(`Transfer Lead to ${name}?`)){select.value=member.role||'';return;}
-            select.disabled=true;error.textContent='';
-            try{await remote.setWorkflowRole(project.id,member.userId,select.value);if(currentView())await refresh();}
-            catch(e){if(currentView()){select.value=member.role||'';error.textContent=errorMessage(e);}}
-            finally{select.disabled=false;}
-          };
-          row.append(select);
-        }else row.append(el('span','field-hint',workflowStages[member.role]||'Unassigned'));
-        members.append(row);
+        const assignment=member.roles||(member.role?[member.role]:[]);
+        row.append(el('strong','',name));
+        const controls=el('div','workflow-role-controls');
+        if(role==='lead'){
+          const fields=el('fieldset','workflow-role-options');
+          fields.append(el('legend','',`Review stages for ${name}`));
+          const options=['translator','proofreader','qc'].map(stage=>{
+            const label=el('label',''),input=document.createElement('input');
+            input.type='checkbox';input.value=stage;input.checked=assignment.includes(stage);
+            label.append(input,document.createTextNode(workflowStages[stage]));fields.append(label);
+            input.onchange=async()=>{
+              fields.disabled=true;error.textContent='';
+              try{
+                await remote.setWorkflowStages(project.id,member.userId,options.filter(option=>option.checked).map(option=>option.value));
+                if(currentView()){await refresh();editorWorkflowMessage(project,{type:'host:review-changed'});}
+              }catch(e){
+                if(currentView()){
+                  for(const option of options)option.checked=assignment.includes(option.value);
+                  error.textContent=errorMessage(e);
+                }
+              }finally{fields.disabled=false;}
+            };
+            return input;
+          });
+          controls.append(fields);
+          if(member.userId!==config.lead_id)controls.append(button('Transfer Lead',async()=>{
+            if(!confirm(`Transfer Lead to ${name}?`))return;
+            try{await remote.setWorkflowRole(project.id,member.userId,'lead');if(currentView()){await refresh();editorWorkflowMessage(project,{type:'host:review-changed'});}}
+            catch(e){if(currentView())error.textContent=errorMessage(e);}
+          }));
+        }else controls.append(el('span','field-hint',assignment.map(stage=>workflowStages[stage]).join(', ')||'Unassigned'));
+        if(member.userId===config.lead_id)controls.append(el('span','workflow-lead-tag','Lead'));
+        row.append(controls);members.append(row);
       }
     }
     const queue=$('workflow-queue');queue.replaceChildren();
@@ -451,88 +447,43 @@ async function showWorkflow(context={}){
     for(const chapter of project.snapshot?.novel?.chapters||[]){
       const item=states.get(chapter.id);
       const stage=item?.stage||'translator';
-      if(!config?.enabled || stage==='published' || (role!=='lead' && role!==stage))continue;
+      if(!config?.enabled || stage==='published' || (role!=='lead' && !roles.includes(stage)))continue;
       const row=el('article');
       row.append(button(chapter.title||chapter.id,()=>{
-        context={chapterId:chapter.id,source:chapter.text,translation:project.snapshot.translations?.[chapter.id]||''};
-        refresh().catch(e=>{if(currentView())error.textContent=errorMessage(e);});
+        editorWorkflowMessage(project,{type:'host:review-open',chapterId:chapter.id});
+        dialog.close();
       }),el('span','field-hint',`${workflowStages[stage]}${item?.claimed_by===account.id?' · Claimed by you':item?.claimed_by?' · Claimed':''}`));
       queue.append(row);
     }
     if(!queue.children.length)queue.append(el('p','field-hint',config?.enabled?'No chapters in your queue yet.':'The queue is paused while staged review is off.'));
-    const current=$('workflow-current');current.replaceChildren();if(!context.chapterId||!config?.enabled)return;
-    const state=chapters.find(ch=>ch.chapter_id===context.chapterId)||{stage:'translator'},revisions=await remote.workflowRevisions(project.id,context.chapterId);
-    if(!currentView() || request!==revisionRequest)return;
-    const chapter=project.snapshot?.novel?.chapters.find(item=>item.id===context.chapterId);
-    current.append(el('h3','',chapter?.title||context.chapterId),el('p','field-hint',workflowStages[state.stage]||state.stage));
-    const tabs=el('div','reference-tabs'),compare=el('div','workflow-compare'),original=el('div','workflow-reference'),reference=el('div','workflow-reference'),refs={'Base MTL':revisions[0]?.base_mtl||'','Previous revision':revisions[0]?.translation||'',Published:revisions.find(rev=>rev.to_stage==='published')?.translation||''};
-    original.textContent=context.source||'No source available.';for(const [name,value] of Object.entries(refs))tabs.append(button(name,()=>{reference.textContent=value||'No reference available.';}));reference.textContent=refs['Base MTL']||refs['Previous revision']||'No reference available.';
-    let syncing=false;for(const [from,to] of [[original,reference],[reference,original]])from.addEventListener('scroll',()=>{if(syncing)return;syncing=true;const max=from.scrollHeight-from.clientHeight,other=to.scrollHeight-to.clientHeight;to.scrollTop=max>0?(from.scrollTop/max)*other:0;requestAnimationFrame(()=>{syncing=false;});});compare.append(original,reference);current.append(tabs,compare);
-    const translation=document.createElement('textarea');translation.value=context.translation||revisions[0]?.translation||'';translation.placeholder='Working translation';current.append(translation);
-    const base=document.createElement('textarea');base.value=revisions[0]?.base_mtl||'';base.placeholder='Optional base MTL. This is frozen when submitted.';base.rows=4;current.append(base);
-    translation.setAttribute('aria-label','Working translation');
-    base.setAttribute('aria-label','Base machine translation');
-    const history=el('details','workflow-history');
-    history.append(el('summary','','Compare revisions'));
-    const comparison=el('div','workflow-diff');
-    const version=document.createElement('select');
-    version.setAttribute('aria-label','Revision to compare');
-    for(const revision of revisions){
-      const option=el('option','',`Revision ${revision.revision_number} · ${workflowStages[revision.to_stage]||revision.to_stage}`);
-      option.value=revision.revision_number;
-      version.append(option);
-    }
-    if(revisions.length)history.append(version);
-    history.append(button('Compare with working translation',()=>{
-      const prior=revisions.find(item=>String(item.revision_number)===version.value);
-      const rows=revisionDiff(prior?.translation||base.value,translation.value);
-      comparison.replaceChildren();
-      if(prior?.note)comparison.append(el('p','','Revision note: '+prior.note));
-      if(!rows){comparison.append(el('p','','This comparison is too long. Use the reference panes to review the full text.'));return;}
-      for(const [kind,line] of rows){
-        const row=el('div',kind);
-        const marker=el('span','',kind==='added'?'+':kind==='removed'?'−':' ');
-        if(kind!=='unchanged')marker.setAttribute('aria-label',kind);
-        row.append(marker,el('span','',line));comparison.append(row);
-      }
-    }),comparison);
-    current.append(history);
-    const actions=el('div','workflow-actions');
-    const isCovering=role==='lead' && state.stage!=='lead';
-    const canAct=(state.stage===role || isCovering) && state.stage!=='published' && (!state.claimed_by || state.claimed_by===account.id);
-    const run=async(operation,extra={})=>{
-      const buttons=[...actions.querySelectorAll('button')];
-      for(const button of buttons)button.disabled=true;
-      error.textContent='';
-      try{
-        const result=await remote.workflowAction(project.id,context.chapterId,operation,{translation:translation.value,baseMtl:base.value,coverStage:isCovering,...extra});
-        if(!currentView() || request!==revisionRequest)return;
-        context.translation=translation.value;
-        if(result.stage==='published')$('editor').contentWindow.postMessage({type:'host:workflow-published',projectId:project.id,chapterId:context.chapterId,translation:result.translation},location.origin);
-        await refresh();
-      }catch(e){if(currentView())error.textContent=errorMessage(e);}
-      finally{for(const button of buttons)button.disabled=false;}
-    };
-    if(canAct){
-      if(!state.claimed_by)actions.append(button('Claim chapter',()=>run('claim')));
-      const order=['translator','proofreader','qc','lead'];
-      const enabledStage=stage=>stage==='proofreader' ? config.proofreader_enabled : stage==='qc' ? config.qc_enabled : true;
-      const next=order.slice(order.indexOf(state.stage)+1).find(enabledStage);
-      const label=state.stage==='lead'?'Publish chapter':`Send to ${workflowStages[next]||'next stage'}`;
-      actions.append(button(isCovering?`Cover stage and ${label.toLowerCase()}`:label,()=>run(state.stage==='lead'?'publish':'submit')));
-      const earlier=order.slice(0,order.indexOf(state.stage)).filter(enabledStage);
-      if(earlier.length){
-        const target=document.createElement('select');
-        target.setAttribute('aria-label','Return to stage');
-        for(const stage of earlier){const option=el('option','',`Return to ${workflowStages[stage]}`);option.value=stage;target.append(option);}
-        const note=document.createElement('input');note.placeholder='Required revision note';
-        note.setAttribute('aria-label','Revision note');
-        actions.append(target,note,button('Send back',()=>run('return',{targetStage:target.value,note:note.value})));
-      }
-    }else if(state.claimed_by && state.claimed_by!==account.id)actions.append(el('p','field-hint','Another teammate has claimed this chapter.'));
-    current.append(actions);
   };
   try{await refresh();}catch(e){if(currentView())error.textContent=errorMessage(e);}
+}
+function editorWorkflowMessage(project,message){
+  $('editor').contentWindow?.postMessage({...message,projectId:project.id},location.origin);
+}
+
+async function handleEditorReview(data){
+  const project=active,account=user;
+  if(!account || !isCloud(project) || project.accessRole==='viewer' ||
+    !project.snapshot?.novel?.chapters.some(chapter=>chapter.id===data.chapterId))return;
+  const current=()=>active===project && user?.id===account.id;
+  const reply=message=>{if(current())editorWorkflowMessage(project,{
+    type:'host:review-data',chapterId:data.chapterId,request:data.request,...message,
+  });};
+  if(!project.entitlements?.capabilities?.workflow)return reply({error:'Team review requires Teams access.'});
+  try{
+    if(data.type==='editor:review-action'){
+      await remote.workflowAction(project.id,data.chapterId,data.operation,data.payload);
+    }
+    if(!current())return;
+    const dashboard=await remote.workflow(project.id);
+    if(!current())return;
+    const config=dashboard.config;
+    const row=dashboard.chapters?.find(chapter=>chapter.chapter_id===data.chapterId);
+    const revisions=config?.enabled?await remote.workflowRevisions(project.id,data.chapterId):[];
+    reply({config,row,roles:dashboard.roles||(dashboard.role?[dashboard.role]:[]),revisions,accountId:account.id});
+  }catch(error){reply({error:errorMessage(error)});}
 }
 async function quotaRequest(operation, data) {
   const result = await billingRequest('/api/translation-quota','POST',{...data,operation});
@@ -1017,7 +968,7 @@ function render() {
     const original = button('Read original',() => openReader(p.id, 'original')); original.hidden=!p.snapshot?.novel?.chapters?.length;
     const completionKnown = details.total > 0;
     const exportChapters = p.snapshot?.novel?.chapters?.filter(chapter => !p.snapshot.exportExcluded?.includes(chapter.id)) || [];
-    const complete = exportChapters.length > 0 && exportChapters.every(chapter => p.snapshot.translations?.[chapter.id]?.trim() && !p.snapshot.translations[chapter.id].endsWith('…PARTIAL'));
+    const complete = exportChapters.length > 0 && exportChapters.every(chapter => !p.snapshot.unfinished?.[chapter.id] && p.snapshot.translations?.[chapter.id]?.trim() && !p.snapshot.translations[chapter.id].endsWith('…PARTIAL'));
     const translated = button('Read translation',() => openReader(p.id, 'translated'));
     translated.hidden=!p.snapshot?.novel?.chapters?.length; translated.disabled=completionKnown&&!complete;
     if (!complete) translated.title=completionKnown ? 'Finish every selected chapter to unlock this edition.' : 'Check whether the cloud project has a complete translated edition.';
@@ -1360,14 +1311,14 @@ function prepareReader(title, edition, preserveReturn = false) {
   $('reader-chapters').replaceChildren(); $('reader-content').replaceChildren();
   $('reader-editor').hidden = true;
 }
-async function presentReader(file, fileName, edition, project = null, preserveReturn = false) {
+async function presentReader(file, fileName, edition, project = null, preserveReturn = false, options) {
   prepareReader(project?.title || fileName.replace(/\.epub$/i, ''), edition, preserveReturn);
   const preparedGeneration=readerRenderGeneration;
   let book=null;
   readerProject = project;
   setLoading(true, 'Preparing reader…');
   try {
-    book=await readEpub(file, fileName);
+    book=await readEpub(file, fileName, options);
     if(preparedGeneration!==readerRenderGeneration){
       book.chapters.flatMap(chapter=>chapter.blocks||[]).filter(block=>block.type==='image').forEach(block=>URL.revokeObjectURL(block.src));
       return 'stale';
@@ -1395,10 +1346,10 @@ async function openReader(id, edition = 'original', updateRoute = true) {
     const project = await loadProject(id);
     if (!project?.file) throw new Error('This project file is unavailable.');
     if(isEpub(project)){
-      const snapshot=edition==='translated'?await workflowExportSnapshot(project,{forReader:true}):project.snapshot,projectFile=await projectFileWithReplacements(project),file=edition==='translated'?await buildTranslatedEpub(projectFile,snapshot):projectFile;
+      const snapshot=project.snapshot,projectFile=await projectFileWithReplacements(project),file=edition==='translated'?await buildTranslatedEpub(projectFile,snapshot):projectFile;
       if(await presentReader(file,project.fileName,edition==='translated'?'TRANSLATED EDITION':'ORIGINAL EDITION',project)==='stale')return;
     }else{
-      const snapshot=edition==='translated'?await workflowExportSnapshot(project,{forReader:true}):project.snapshot;prepareReader(project.title,edition==='translated'?'TRANSLATED EDITION':'ORIGINAL EDITION');readerProject=project;readerBook=snapshotReaderBook(project.title,snapshot,edition);
+      const snapshot=project.snapshot;prepareReader(project.title,edition==='translated'?'TRANSLATED EDITION':'ORIGINAL EDITION');readerProject=project;readerBook=snapshotReaderBook(project.title,snapshot,edition);
       if(await renderReader()!=='rendered')return;
       $('reader-editor').hidden=false;
     }
@@ -1416,8 +1367,17 @@ async function openSharedReader(token) {
     sharedReaderToken=token;
     const project=await remote.openPublicReader(token);
     if (!project.file) throw new Error('This shared project file is unavailable.');
-    if(isEpub(project)){const file=await buildTranslatedEpub(project.file,project.snapshot);return await presentReader(file,project.fileName,'SHARED TRANSLATED EDITION');}
-    else{prepareReader(project.title,'SHARED TRANSLATED EDITION');readerProject=project;readerBook=snapshotReaderBook(project.title,project.snapshot,'translated');return await renderReader();}
+    const translations=project.snapshot?.translations||{};
+    const selected=(project.snapshot?.novel?.chapters||[]).filter(chapter=>!project.snapshot.exportExcluded?.includes(chapter.id));
+    const unavailable=selected.filter(chapter=>!translations[chapter.id]?.trim()).map(chapter=>chapter.id);
+    if(unavailable.length===selected.length)throw new Error('Finish every selected chapter or publish a chapter before opening this translation.');
+    const snapshot={...project.snapshot,exportExcluded:[...(project.snapshot.exportExcluded||[]),...unavailable]};
+    if(isEpub(project)){
+      const file=await buildTranslatedEpub(project.file,snapshot,{translatedSectionsOnly:true});
+      const sectionTitles=new Map(selected.map((chapter,index)=>[chapter.id,chapter.title||`Chapter ${index+1}`]));
+      return await presentReader(file,project.fileName,'SHARED TRANSLATED EDITION',null,false,{sectionTitles});
+    }
+    else{prepareReader(project.title,'SHARED TRANSLATED EDITION');readerProject=project;readerBook=snapshotReaderBook(project.title,snapshot,'translated');return await renderReader();}
   } catch (error) {
     prepareReader('Shared EPUB', 'SHARED EDITION');
     $('reader-chapter-title').textContent='This reader link is unavailable.';
@@ -1543,6 +1503,10 @@ window.addEventListener('message', async e => {
     focusFindMatch(findReplaceIndex + Number(e.data.delta || 0));
     return;
   }
+  if (e.data.type === 'editor:review-read' || e.data.type === 'editor:review-action') {
+    if(e.data.projectId===active.id)void handleEditorReview(e.data);
+    return;
+  }
   if (e.data.type === 'editor:action') {
     const gated={ruby:'rubyEdit',rubyUpgrade:'rubyEdit',removeRuby:'rubyEdit',updateRuby:'rubyEdit',exportSettings:'exportSelection',consistency:'consistency',consistencyReview:'consistency',customPrompt:'customPrompt',workflow:'workflow'};
     if(gated[e.data.action] && !await requireFeature(gated[e.data.action]))return;
@@ -1566,7 +1530,7 @@ window.addEventListener('message', async e => {
     if (e.data.action === 'consistency') checkConsistency();
     if (e.data.action === 'consistencyReview') checkConsistency();
     if (e.data.action === 'customPrompt') showCustomInstructions();
-    if (e.data.action === 'workflow') showWorkflow(e.data);
+    if (e.data.action === 'workflow' && e.data.projectId===active.id) showWorkflow();
     if (e.data.action === 'chapterActions') await applyChapterAction(e.data);
     return;
   }
@@ -2256,7 +2220,7 @@ if(cloud){
       feedbackInboxGeneration++;
       workflowView++;
       $('workflow-dialog').close();
-      for(const id of ['workflow-members','workflow-current','workflow-queue'])$(id).replaceChildren();
+      for(const id of ['workflow-members','workflow-stages','workflow-queue'])$(id).replaceChildren();
       document.querySelector('#editor-preferences-dialog')?.close();
       $('whats-new-dialog').close();
       $('feedback-inbox-dialog').close();$('feedback-inbox-list').replaceChildren();$('feedback-dialog').close();

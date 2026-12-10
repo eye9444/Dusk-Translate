@@ -255,7 +255,7 @@ const undoFindReplace=localMenuAction('host-undo-find-replace','Undo last replac
 undoFindReplace.disabled=true; updateSpellcheckAction();
 toolMenu.append(menuAction('host-chapters','Manage source chapters','chapters'),localMenuAction('host-dictionary','Japanese dictionary (Yomitan)',showDictionary),spellcheckAction,menuAction('host-images','EPUB images','images'),menuAction('host-find-replace','Find and replace','findReplace'),undoFindReplace,menuAction('host-consistency','Check consistency','consistency'),menuAction('host-export-settings','Choose exported chapters','exportSettings'));
 toolMenu.append(menuAction('host-custom-prompt','Edit prompt','customPrompt'));
-const workflowAction=localMenuAction('host-workflow','Review workflow',()=>send('editor:action',{action:'workflow',chapterId:novel?.chapters?.[cur]?.id,source:novel?.chapters?.[cur]?.text||'',translation:document.getElementById('tl-out').textContent||''}));
+const workflowAction=localMenuAction('host-workflow','Review workflow',()=>send('editor:action',{action:'workflow'}));
 workflowAction.className='btn workspace-button';
 const editorIdentity = document.createElement('a'); editorIdentity.className = 'host-identity'; editorIdentity.href = '/home'; editorIdentity.title = 'Return to DuskTranslate home'; editorIdentity.setAttribute('aria-label', 'Return to DuskTranslate home');
 // Home belongs to the host application; navigating this iframe nests libraries
@@ -311,7 +311,14 @@ keyBar.append(setupAndTools);
 const translationActions = document.querySelector('.pane:not(.pane-left) .pane-lbl .acts');
 let linkedScrolling = false;
 try { linkedScrolling = localStorage.getItem('dusk-linked-scrolling') === 'true'; } catch {}
-const linkedScroll = DuskLinkedScroll(document.getElementById('src-txt'), document.getElementById('tl-out'), linkedScrolling);
+const editorSource = document.getElementById('src-txt');
+const editorTranslation = document.getElementById('tl-out');
+let linkedScroll = DuskLinkedScroll(editorSource, editorTranslation, linkedScrolling);
+function linkVisiblePanes(source = editorSource, translation = editorTranslation) {
+  linkedScroll.destroy();
+  linkedScroll = DuskLinkedScroll(source, translation);
+  linkedScroll.setEnabled(linkedScrolling);
+}
 const linkedScrollButton = document.createElement('button');
 linkedScrollButton.type = 'button';
 linkedScrollButton.id = 'host-linked-scroll';
@@ -717,6 +724,9 @@ translateCurrent = async function(options) {
     activeAttempt={attemptId,chapterId,unlimited:reservation.unlimited};
     if(!reservation.unlimited)heartbeat=setInterval(()=>checkTranslationLease().catch(error=>setStatus(error.message)),60000);
     const promise = originalTranslate(options);emit();completed=await promise===true;
+    if(completed)document.dispatchEvent(new CustomEvent('dusk:machine-translation',{
+      detail:{projectId,chapterId,text:translations[chapterId]},
+    }));
     emit(true);
     if(!reservation.unlimited)await requestLaunch(completed?'commit':'release',{attemptId,chapterId});
   } catch(error) {
@@ -805,14 +815,6 @@ window.addEventListener('message', async e => {
   if (e.origin !== location.origin || e.source !== parent) return;
   if(e.data.type==='host:quota' && e.data.projectId===projectId){quotaMeterState=e.data.quota;renderQuotaMeter();return;}
   if(e.data.type==='host:entitlements' && e.data.projectId===projectId){setEntitlements(e.data.entitlements);return;}
-  if(e.data.type==='host:workflow-published' && e.data.projectId===projectId){
-    const index=novel?.chapters.findIndex(chapter=>chapter.id===e.data.chapterId) ?? -1;
-    if(index<0)return;
-    translations[e.data.chapterId]=String(e.data.translation||'');
-    if(index===cur)document.getElementById('tl-out').textContent=translations[e.data.chapterId];
-    updateMark(index,translations[e.data.chapterId]);
-    updateProg();emit(true);return;
-  }
   if (e.data.type === 'host:flush') { emit(true); send('editor:flushed'); return; }
   if (e.data.type === 'host:theme') { document.body.classList.toggle('eclipse', e.data.theme === 'eclipse'); return; }
   if (e.data.type === 'host:status') { saveStatus.textContent=e.data.message || ''; return; }
