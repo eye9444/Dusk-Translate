@@ -1,5 +1,13 @@
 // Announcements use the creator's final wording when supplied.
 export const RELEASES=Object.freeze([
+  Object.freeze({id:'2026-12-11-v250',date:'2026-12-11',title:'v2.5.0 Teams Workflow and Bookshelf',paragraphs:Object.freeze([
+    "Hey everyone, I did say this was gonna be a shadow drop, but then I realised I'd forgotten to polish and push the Reading Library and the follow button on public reading links. I also hadn't updated the version in a while coz I forgor, but here I am.",
+    "I'm jumping to 2.5.0 to catch up with the features I've worked on over the past month and a half. I'll keep the version numbers up to date from here.",
+  ]),items:Object.freeze([
+    'Team Workflow now lets teammates cover multiple review stages. Compare revisions, hand chapters to the next reviewer, and publish approved chapters as Lead.',
+    'The new Reading tab is a bookshelf with actual covers. Open a book to continue reading, jump to your bookmark, or see which followed novels have new translated chapters.',
+    'Signed-in readers can follow a novel directly from its public reading link. Follows and bookmarks sync with your account.',
+  ])}),
   Object.freeze({id:'2026-12-09-v210-ui',date:'2026-12-09',title:'Got dumped by my gf, so I dumped the old UI too',paragraphs:Object.freeze([
     "Hey everyone, yes, it's been a long time. I got dumped by my gf at the start of the month so I had to take some more time off to recover. I want a hot Japanese girlfriend again, pls send help 💀",
   ]),items:Object.freeze([

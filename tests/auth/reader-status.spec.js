@@ -1,8 +1,33 @@
 import {test,expect} from '@playwright/test';
 import JSZip from 'jszip';
+import { LATEST_RELEASE_ID } from '../../web/src/releases.js';
 
 const token='12345678-1234-4234-8234-123456789abc';
 const chapters=['one','two','three'].map(id=>({id,title:`Chapter ${id}`,text:`Passage ${id}`,xhtmlPath:`${id}.xhtml`}));
+
+test('signed-in readers can follow directly from a public reader link',async({page})=>{
+  const user={id:'44444444-4444-4444-8444-444444444444',email:'reader@example.test',aud:'authenticated',role:'authenticated'};
+  const exp=Math.floor(Date.now()/1000)+3600;
+  const b64=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
+  await page.addInitScript(session=>localStorage.setItem('sb-dusk-test-auth-token',JSON.stringify(session)),{
+    access_token:`${b64({alg:'HS256'})}.${b64({sub:user.id,exp})}.test`,
+    refresh_token:'test',expires_at:exp,user
+  });
+  await page.route('**/api/account-preferences',route=>route.fulfill({json:{lastSeenRelease:LATEST_RELEASE_ID}}));
+  await setupReader(page,{publishedOnly:true});
+  let saved;
+  await page.route('**/rest/v1/reading_list**',route=>{
+    saved=route.request().postDataJSON();
+    return route.fulfill({status:201});
+  });
+  if(process.env.READING_SHELF_SCREENSHOTS){
+    await expect(page.getByRole('button',{name:'Follow novel',exact:true})).toBeVisible();
+    await page.screenshot({path:'/tmp/dusk-public-reader-follow.png',animations:'disabled'});
+  }
+  await page.getByRole('button',{name:'Follow novel',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Following',exact:true})).toBeVisible();
+  expect(saved).toMatchObject({user_id:user.id,kind:'follow',book_key:`share:${token}`,chapter_id:'two',seen_chapters:['two']});
+});
 
 async function setupReader(page,{epub=false,failInitial=false,failComments=false,translated=true,publishedOnly=false,illustrated=false}={}){
   const translations=translated?Object.fromEntries(chapters.filter(chapter=>!publishedOnly || chapter.id==='two').map(({id})=>[id,'Translation '+id])):{};
