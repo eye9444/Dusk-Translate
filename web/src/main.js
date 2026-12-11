@@ -6,7 +6,7 @@ import './gallery.css';
 import './motion.css';
 import { showEditorPreferences } from './editor-preferences.js';
 import { readLanguagePreference, storeLanguagePreference, needsLanguageSetup } from './language-preferences.js';
-import { createCoverGallery } from './project-covers.js';
+import { createCoverGallery, readEpubCoverAsset } from './project-covers.js';
 import { bindProjectSurface } from './library-interactions.js';
 import { createFeedbackHub } from './feedback-hub.js';
 import { changeChapters } from './chapter-actions.js';
@@ -1248,6 +1248,7 @@ function readerFontSize() {
 }
 let readingEdition = 'original', renderedReadingChapter = null, readingListRequest = 0;
 let sharedReadingSnapshot = null;
+let sharedFollowState = null;
 const shelfArtwork = new Map();
 function resetShelfArtwork() {
   for (const item of shelfArtwork.values()) for (const url of item.urls) URL.revokeObjectURL(url);
@@ -1269,6 +1270,7 @@ async function showInteriorArt(key, details) {
   try {
     const file = await item.file;
     if (!file || !details.isConnected || shelfArtwork.get(key)!==item) return;
+    const cover = await readEpubCoverAsset(file).catch(() => null);
     const book = await readEpub(file);
     const images = book.chapters.flatMap(chapter=>chapter.blocks || []).filter(block=>block.type==='image');
     const urls = [...new Set(images.map(block=>block.src))];
@@ -1276,8 +1278,9 @@ async function showInteriorArt(key, details) {
       urls.forEach(url=>URL.revokeObjectURL(url));
       return;
     }
-    item.urls.push(...urls.slice(0,2));
-    urls.slice(2).forEach(url=>URL.revokeObjectURL(url));
+    const interiorUrls = [...new Set(images.filter(image=>image.path!==cover?.path).map(image=>image.src))];
+    item.urls.push(...interiorUrls.slice(0,2));
+    urls.filter(url=>!item.urls.includes(url)).forEach(url=>URL.revokeObjectURL(url));
     if (!item.urls.length) return;
     const art = el('div','reading-interior-art');
     art.setAttribute('aria-hidden','true');
@@ -1313,25 +1316,69 @@ function readingPoint() {
 function updateReadingControls() {
   $('nav-reading').hidden = !user;
   const point = readingPoint();
-  $('reader-save-menu').hidden = !point;
+  $('reader-save-menu').hidden = !point || Boolean(sharedReaderToken);
+  $('reader-open-file').hidden = Boolean(sharedReaderToken);
+  $('reader-bookmark').hidden = !point;
   $('reader-follow').hidden = !point || !sharedReaderToken;
+  if (point && sharedReaderToken) void loadSharedFollowState(point);
+}
+async function loadSharedFollowState(point) {
+  const account = user.id, key = point.book_key, control = $('reader-follow');
+  if (sharedFollowState?.account === account && sharedFollowState.key === key) return;
+  const state = sharedFollowState = {account,key,following:false};
+  control.disabled = true;
+  control.textContent = 'Checking follow status…';
+  try {
+    const {data,error} = await cloud.from('reading_list').select('kind')
+      .eq('user_id',account).eq('book_key',key).eq('kind','follow');
+    if (error) throw error;
+    state.following = Boolean(data.length);
+  } catch (error) {
+    if (sharedFollowState === state) $('reader-status').textContent = errorMessage(error);
+  } finally {
+    if (sharedFollowState === state) {
+      control.textContent = state.following ? 'Followed' : 'Follow novel';
+      control.disabled = false;
+    }
+  }
 }
 $('reader-follow').onclick = async () => {
-  const point = readingPoint(), account = user?.id, token = sharedReaderToken;
-  if (!point || !account || !token || !cloud) return;
+  const point = readingPoint(), state = sharedFollowState;
+  if (!point || !state || state.account !== user?.id || state.key !== point.book_key) return;
+  const {account,key} = state;
+  if (state.following && !window.confirm(`Unfollow ${point.title}?`)) return;
   const control = $('reader-follow');
   control.disabled = true;
   try {
-    const {error} = await cloud.from('reading_list').upsert({
+    const {error} = await (state.following
+      ? cloud.from('reading_list').delete().eq('user_id',account).eq('book_key',key).eq('kind','follow')
+      : cloud.from('reading_list').upsert({
       ...point, kind:'follow', user_id:account, seen_chapters:availableTranslationIds(sharedReadingSnapshot)
-    }, {onConflict:'user_id,kind,book_key', ignoreDuplicates:true});
+    }, {onConflict:'user_id,kind,book_key', ignoreDuplicates:true}));
     if (error) throw error;
-    if (user?.id===account && sharedReaderToken===token) {
-      control.textContent = 'Following';
-      $('reader-status').textContent = 'Added to your Reading List.';
+    if (sharedFollowState === state && user?.id===account) {
+      state.following = !state.following;
+      control.textContent = state.following ? 'Followed' : 'Follow novel';
+      $('reader-status').textContent = state.following ? 'Added to your Reading List.' : 'Novel unfollowed.';
     }
   } catch (error) {
-    if (user?.id===account && sharedReaderToken===token) $('reader-status').textContent = errorMessage(error);
+    if (sharedFollowState === state && user?.id===account) $('reader-status').textContent = errorMessage(error);
+  } finally { if (sharedFollowState === state) control.disabled = false; }
+};
+$('reader-bookmark').onclick = async () => {
+  const point = readingPoint(), account = user?.id;
+  if (!point || !account || !cloud) return;
+  const control = $('reader-bookmark');
+  control.disabled = true;
+  const current = () => user?.id === account && readingPoint()?.book_key === point.book_key;
+  try {
+    const {error} = await cloud.from('reading_list').upsert({
+      ...point, user_id:account, kind:'bookmark', updated_at:new Date().toISOString()
+    }, {onConflict:'user_id,kind,book_key'});
+    if (error) throw error;
+    if (current()) $('reader-status').textContent = 'Bookmark saved.';
+  } catch (error) {
+    if (current()) $('reader-status').textContent = errorMessage(error);
   } finally { control.disabled = false; }
 };
 async function followedChapterIds(bookKey) {
@@ -1384,7 +1431,6 @@ async function showReadingList(fromReader) {
     notice.textContent = data.length ? '' : 'Nothing saved yet. Follow a novel or bookmark a chapter from the reader.';
     if (point) {
       const following = data.find(row => row.kind === 'follow' && row.book_key === point.book_key);
-      if (sharedReaderToken) $('reader-follow').textContent = following ? 'Following' : 'Follow novel';
       actions.append(button('Bookmark this spot', mutate(() => save('bookmark'))),
         following ? button('Unfollow novel', mutate(() => remove(following))) :
           button('Follow novel', mutate(() => save('follow'))));
@@ -1485,6 +1531,8 @@ async function renderReader() {
   if (!readerBook) return 'stale';
   const renderGeneration=++readerRenderGeneration;
   const book=readerBook,token=sharedReaderToken,chapter=book.chapters[readerChapter];
+  renderedReadingChapter = null;
+  updateReadingControls();
   const isCurrent=()=>renderGeneration===readerRenderGeneration&&readerBook===book&&sharedReaderToken===token;
   // Invalidate the previous chapter's comment requests before awaiting access to the next one.
   publicComments.close();
@@ -1544,9 +1592,12 @@ async function renderReader() {
 }
 function prepareReader(title, edition, preserveReturn = false) {
   renderedReadingChapter = null;
+  sharedFollowState = null;
   readingEdition = edition === 'TRANSLATED EDITION' ? 'translated' : 'original';
   $('reader-save-menu').hidden = true;
   $('reader-follow').hidden = true;
+  $('reader-bookmark').hidden = true;
+  $('reader-open-file').hidden = Boolean(sharedReaderToken);
   $('reader-follow').textContent = 'Follow novel';
   readerRenderGeneration++;publicComments.close();
   if (!preserveReturn) readerReturn = $('welcome').hidden ? 'library' : 'welcome';
@@ -1563,7 +1614,7 @@ function prepareReader(title, edition, preserveReturn = false) {
   $('reader-editor').hidden = true;
 }
 async function presentReader(file, fileName, edition, project = null, preserveReturn = false, options) {
-  prepareReader(project?.title || fileName.replace(/\.epub$/i, ''), edition, preserveReturn);
+  prepareReader(options?.displayTitle || project?.title || fileName.replace(/\.epub$/i, ''), edition, preserveReturn);
   const preparedGeneration=readerRenderGeneration;
   let book=null;
   readerProject = project;
@@ -1574,6 +1625,7 @@ async function presentReader(file, fileName, edition, project = null, preserveRe
       book.chapters.flatMap(chapter=>chapter.blocks||[]).filter(block=>block.type==='image').forEach(block=>URL.revokeObjectURL(block.src));
       return 'stale';
     }
+    if (options?.displayTitle) book.title = options.displayTitle;
     readerBook=book;
     const result=await renderReader();
     if(result!=='rendered')return result;
@@ -1625,7 +1677,7 @@ async function openSharedReader(token) {
     if(unavailable.length===selected.length)throw new Error('Finish every selected chapter or publish a chapter before opening this translation.');
     const snapshot={...project.snapshot,exportExcluded:[...(project.snapshot.exportExcluded||[]),...unavailable]};
     if(isEpub(project)){
-      return await presentReader(project.file,project.fileName,'SHARED TRANSLATED EDITION',null,false,{translatedSnapshot:snapshot});
+      return await presentReader(project.file,project.fileName,'SHARED TRANSLATED EDITION',null,false,{translatedSnapshot:snapshot,displayTitle:project.title});
     }
     else{prepareReader(project.title,'SHARED TRANSLATED EDITION');readerProject=project;readerBook=snapshotReaderBook(project.title,snapshot,'translated');return await renderReader();}
   } catch (error) {
@@ -1643,7 +1695,7 @@ function leaveReader({ updateRoute = true } = {}) {
     void cloud.from('reading_list').update({chapter_id,position,updated_at:new Date().toISOString()})
       .eq('user_id',account).eq('book_key',point.book_key).eq('kind','follow').then(() => {});
   }
-  sharedReaderToken=null;sharedReadingSnapshot=null;readerRenderGeneration++;publicComments.close();
+  sharedReaderToken=null;sharedReadingSnapshot=null;sharedFollowState=null;readerRenderGeneration++;publicComments.close();
   readerBook?.chapters.flatMap(chapter => chapter.blocks || []).filter(block => block.type === 'image').forEach(block => URL.revokeObjectURL(block.src));
   readerOpen = false; readerProject = null; readerBook = null; readerChapter = 0;
   $('reader').hidden = true; document.body.classList.remove('reader-open');
@@ -2472,6 +2524,7 @@ if(cloud){
     if(next||event==='SIGNED_OUT'){guestMode=false;sessionStorage.removeItem('dusk-guest');}
     if(event==='PASSWORD_RECOVERY')setTimeout(()=>showAuth('recoveryUpdate'),0);
     if(user?.id!==next?.id){
+      sharedFollowState = null;
       readingListRequest++;
       $('reading-list-dialog').close();
       $('reading-list-items').replaceChildren();

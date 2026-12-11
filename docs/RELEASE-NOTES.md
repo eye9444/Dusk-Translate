@@ -2,6 +2,12 @@
 
 Use `MAJOR.MINOR.PATCH`: bump the first number for major releases, the second for new features and minor releases, and the third for bug fixes and small changes. Reset the numbers to the right of the one you bump. Keep the package version, lockfile, and README badge in sync; add an in-app What's New entry for releases worth announcing.
 
+## 2.5.1 - 2026-12-11
+
+- Public reader links display the project title and expose bookmark and follow controls directly. Follow state is restored from the account, and readers can unfollow without removing their bookmark.
+- The Reading Shelf uses interior EPUB illustrations rather than repeating the declared cover inside the open book.
+- No new database migration is required.
+
 ## 2.5.0 - 2026-12-11
 
 - Expanded Team Workflow with multiple stage assignments, revision comparison, chapter handoffs, and Lead publication.

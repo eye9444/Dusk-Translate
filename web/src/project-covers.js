@@ -1,5 +1,5 @@
 // Only declared, local raster covers are used. Never fetch references from book markup.
-export async function readEpubCover(file) {
+export async function readEpubCoverAsset(file) {
   if(!file||file.size>50*1024*1024)return null;
   const {default:JSZip}=await import('jszip');
   const zip=await JSZip.loadAsync(file);
@@ -21,8 +21,13 @@ export async function readEpubCover(file) {
   const type=item.getAttribute('media-type');if(!['image/jpeg','image/png','image/webp','image/gif'].includes(type))return null;
   const href=item.getAttribute('href');if(!href||/^[a-z]+:|^\/\//i.test(href))return null;
   const base=new URL(path,'https://epub.invalid/'),url=new URL(href,base);if(url.origin!==base.origin)return null;
-  const bytes=await read(decodeURIComponent(url.pathname.slice(1)),12*1024*1024);
-  return bytes?new Blob([bytes],{type}):null;
+  const assetPath=decodeURIComponent(url.pathname.slice(1));
+  const bytes=await read(assetPath,12*1024*1024);
+  return bytes?{path:assetPath,blob:new Blob([bytes],{type})}:null;
+}
+
+export async function readEpubCover(file) {
+  return (await readEpubCoverAsset(file))?.blob ?? null;
 }
 
 export function createCoverGallery(loadFile){
