@@ -1,5 +1,14 @@
 # Release Notes
 
+Use `MAJOR.MINOR.PATCH`: bump the first number for major releases, the second for new features and minor releases, and the third for bug fixes and small changes. Reset the numbers to the right of the one you bump. Keep the package version, lockfile, and README badge in sync; add an in-app What's New entry for releases worth announcing.
+
+## 2.5.0 - 2026-12-11
+
+- Expanded Team Workflow with multiple stage assignments, revision comparison, chapter handoffs, and Lead publication.
+- Added the Reading bookshelf with EPUB covers, synced bookmarks and follows, and in-app notices for new translated chapters.
+- Added a direct Follow novel button to signed-in public readers. The reader now starts at 20 px when no size has been saved and prefers translated headings over generated chapter labels.
+- The bookshelf requires the `202612110001_reading_list.sql` migration before deployment.
+
 ## Bug fixes
 
 - **BF-001:** Public reader links now show only the translated edition. If a translated export cannot be prepared, the reader reports the failure instead of silently showing the original book.

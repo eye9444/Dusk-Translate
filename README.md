@@ -6,7 +6,7 @@ https://github.com/user-attachments/assets/a7767a04-cba5-44b0-af78-2676d0fa3849
 
 <p align="center">
   <a href="https://www.dusktranslate.com"><img alt="Open DuskTranslate" src="https://img.shields.io/badge/open-DuskTranslate-ff713b?style=for-the-badge" /></a>
-  <img alt="Web release 2.1.0" src="https://img.shields.io/badge/web_release-v2.1.0-17120f?style=for-the-badge" />
+  <img alt="Web release 2.5.0" src="https://img.shields.io/badge/web_release-v2.5.0-17120f?style=for-the-badge" />
   <img alt="Hosted on Vercel" src="https://img.shields.io/badge/hosted_on-Vercel-000000?style=for-the-badge&logo=vercel" />
 </p>
 
