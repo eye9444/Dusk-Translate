@@ -1,0 +1,143 @@
+#library-projects-panel:not([hidden]) { display: contents; }
+
+#reading-shelf-items {
+  --volume-width: clamp(174px, 18vw, 250px);
+  --book-turn-duration: 680ms;
+  --book-turn-ease: cubic-bezier(.28,.08,.20,1);
+  display: flex;
+  overflow-x: auto;
+  align-items: flex-start;
+  gap: clamp(20px, 3vw, 44px);
+  margin: 12px 0 40px;
+  padding: 0 2px 12px;
+  list-style: none;
+}
+
+#reading-shelf-status { color: var(--muted); }
+#reading-shelf-status:empty { display: none; }
+.reading-book {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  width: var(--volume-width);
+  transition: width var(--book-turn-duration) var(--book-turn-ease);
+}
+.reading-volume {
+  order: -1;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  height: calc(var(--volume-width) * 1.5);
+  perspective: 1600px;
+}
+.reading-book-leaf {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--volume-width);
+  z-index: 1;
+  pointer-events: none;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: left var(--book-turn-duration) var(--book-turn-ease),
+    transform var(--book-turn-duration) var(--book-turn-ease);
+}
+.reading-book-cover {
+  display: grid;
+  place-content: center;
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  backface-visibility: hidden;
+  overflow: hidden;
+  padding: 18%;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 4px 10px 10px 4px;
+  background: linear-gradient(150deg, var(--selected), var(--aged));
+  text-align: center;
+}
+.reading-book-cover-back { transform: rotateY(180deg); }
+.reading-book-cover span {
+  font: 500 clamp(19px, 2vw, 32px)/1.18 'Shippori Mincho', serif;
+  overflow-wrap: anywhere;
+}
+.reading-book-cover small { margin-top: 12px; color: var(--muted); }
+.reading-book-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 180ms ease;
+}
+.reading-book-details {
+  position: relative;
+  isolation: isolate;
+  visibility: hidden;
+  transition: visibility 0s var(--book-turn-duration);
+  min-height: 0;
+  overflow: auto;
+  justify-self: end;
+  box-sizing: border-box;
+  width: var(--volume-width);
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px 10px 10px 4px;
+  background: linear-gradient(120deg, var(--aged), var(--panel));
+}
+.reading-interior-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  pointer-events: none;
+  opacity: .37;
+}
+.reading-interior-art img { flex: 1; width: 0; min-width: 0; object-fit: cover; }
+.reading-book-details:has(.reading-interior-art)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, transparent, var(--panel) 94%);
+}
+.reading-book-details > p[role="status"] {
+  margin: 0 0 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--accent);
+}
+.reading-book-details > p[role="status"] button { display: block; margin-top: 5px; }
+.reading-book-toggle {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: transparent;
+  border-color: transparent;
+}
+.reading-book.is-open .reading-book-details,
+.reading-volume:focus-within .reading-book-details { visibility: visible; transition-delay: 0s; }
+.reading-book.is-open,
+.reading-book:has(.reading-volume:focus-within) { width: calc(var(--volume-width) * 2); }
+.reading-book.is-open .reading-book-leaf,
+.reading-volume:focus-within .reading-book-leaf { left: var(--volume-width); transform: rotateY(-180deg); }
+@media (hover: hover) {
+  .reading-book:hover { width: calc(var(--volume-width) * 2); }
+  .reading-book:hover .reading-book-details { visibility: visible; transition-delay: 0s; }
+  .reading-book:hover .reading-book-leaf { left: var(--volume-width); transform: rotateY(-180deg); }
+}
+.reading-book-entry + .reading-book-entry { margin-top: 8px; }
+.reading-book-entry button { margin: 0 4px 4px 0; }
+.reading-book-entry p { font-size: 13px; color: var(--muted); margin: 8px 0; }
+.reading-book-entry p[role="status"] { color: var(--accent); }
+
+@media (max-width: 520px) {
+  #reading-shelf-items { --volume-width: clamp(130px, calc((100vw - 48px) / 2), 200px); gap: 16px; }
+  .reading-book-entry button { max-width: 100%; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-book, .reading-book-leaf, .reading-book-details { transition: none; }
+}
