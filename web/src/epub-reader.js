@@ -222,7 +222,7 @@ export async function readEpub(file, fileName = file?.name || 'Untitled EPUB', {
     if (translatedSnapshot && !translationChapter && paragraphs.length) continue;
     if (!blocks.length) continue;
     const id = translationChapter?.id || item.getAttribute('id') || `section-${index + 1}`;
-    const title = translationChapter?.title || (translationChapter ? `Chapter ${chapters.length + 1}` : sectionHeading(markup, paragraphs));
+    const title = sectionHeading(markup, paragraphs);
     // EPUB spine files are often continuation fragments or illustration pages.
     // Keep them in reading order inside the nearest real titled section.
     if ((!title || !paragraphs.length) && chapters.length) {
