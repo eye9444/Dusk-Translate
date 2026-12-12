@@ -53,20 +53,39 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
 .app-window:has(#welcome:not([hidden])) .pricing-nav-link { background: var(--panel); }
 .app-window:has(#welcome:not([hidden])) #theme[aria-disabled="true"] { opacity: .55; cursor: default; pointer-events: none; }
 .landing-main:has(> #welcome[hidden]) { display: none; }
+.app-window:has(#welcome:not([hidden])) > .masthead { display: none; }
 
 .welcome {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.02fr);
   align-items: stretch;
-  min-height: calc(100svh - 76px);
+  min-height: 100svh;
   isolation: isolate;
+}
+.welcome::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url('/brand/dusk-starfield.svg') center / 100% 100% no-repeat;
+  opacity: .64;
+  mask-image: radial-gradient(ellipse at 76% 43%, transparent 0 24%, #0003 42%, #000 77%);
+}
+@media (max-width: 800px) {
+  .welcome::before {
+    background-size: auto 100%;
+    opacity: .56;
+    mask-image: radial-gradient(ellipse at 53% 19%, transparent 0 13%, #0004 35%, #000 74%);
+  }
 }
 .welcome-copy {
   position: relative;
   z-index: 1;
   align-self: center;
   container-type: inline-size;
-  padding: clamp(56px, 10svh, 105px) 0 26px var(--edge);
+  padding: 0 0 clamp(32px, 8svh, 96px) var(--edge);
   color: var(--ink);
 }
 .welcome h1 {
@@ -164,7 +183,41 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   height: 100%;
   pointer-events: none;
 }
-.welcome-stage .planet-visual { overflow: clip; }
+.welcome-stage .planet-visual { overflow: clip; mix-blend-mode: screen; }
+@media (min-width: 801px) {
+  .welcome-stage .planet-visual { translate: 0 clamp(-64px, -6svh, -28px); }
+}
+.landing-features { max-width: 1480px; margin-inline: auto; padding: clamp(56px,9vw,130px) var(--edge); border-top: 1px solid var(--border); }
+.landing-features h2 { margin: .25em 0 .7em; font-size: clamp(38px,7vw,100px); line-height: .99; letter-spacing: -.065em; }
+.landing-feature { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); align-items: center; gap: clamp(24px,5vw,76px); padding-block: clamp(32px,6vw,84px); border-top: 1px solid var(--border); }
+.landing-feature h3 { margin: .3em 0; font-size: clamp(25px,3.4vw,48px); letter-spacing: -.04em; }
+.landing-feature > div:first-child > p:last-child { max-width: 37ch; color: var(--muted); line-height: 1.65; }
+.landing-feature-workbench { grid-template-columns: minmax(0,1fr); gap: clamp(16px,3vw,36px); }
+.landing-feature-workbench > div:first-child { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.6fr); align-items: end; column-gap: 28px; }
+.landing-feature-workbench .eyebrow { grid-column: 1 / -1; margin: 0; }
+.landing-feature-shelf { grid-template-columns: minmax(0,1.15fr) minmax(0,.85fr); }
+.landing-feature-shelf .feature-demo { grid-row: 1; grid-column: 1; }
+.feature-demo { min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+.feature-demo small { color: var(--muted); font: 11px 'DM Mono', monospace; letter-spacing: .08em; }
+.feature-demo p { margin: .75em 0 0; font: clamp(16px,2vw,25px)/1.55 'Shippori Mincho', serif; }
+.feature-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px clamp(14px,3vw,38px); border-bottom: 1px solid var(--border); }
+.feature-toolbar strong { font-size: 14px; font-weight: 550; }
+.feature-panes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); background: var(--paper); }
+.feature-panes > div { min-width: 0; padding: clamp(14px,3vw,38px); }
+.feature-panes > div + div { border-left: 1px solid var(--border); }
+.feature-panes small { display: block; color: var(--accent); }
+.feature-capture img { display: block; width: 100%; height: auto; }
+.landing-back { color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .feature-translation.is-in-view .feature-panes > div + div { animation: feature-draft-in .65s ease-out both; }
+  .feature-capture.is-in-view img { animation: feature-capture-in .7s ease-out both; }
+  @keyframes feature-draft-in { from { opacity: .25; transform: translateY(9px); } }
+  @keyframes feature-capture-in { from { opacity: .55; transform: scale(1.025); } }
+}
+@media (max-width: 760px) {
+  .landing-feature, .landing-feature-workbench > div:first-child { grid-template-columns: minmax(0,1fr); }
+  .landing-feature-shelf .feature-demo { grid-row: auto; grid-column: auto; }
+}
 .planet-visual img { object-fit: contain; transition: opacity .25s ease-out; }
 .planet-visual canvas { opacity: 0; transition: opacity .85s ease-out; }
 .planet-visual[data-scene-loading] img { opacity: 0; }

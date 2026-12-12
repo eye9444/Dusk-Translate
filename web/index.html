@@ -57,7 +57,7 @@
             <button type="button" id="welcome-guest">Use locally</button>
             <button type="button" id="welcome-reader">Open EPUB reader</button>
           </div>
-          <div class="welcome-links"><a href="/features.html">Explore features</a></div>
+          <div class="welcome-links"><a href="#landing-features">Explore features <span aria-hidden="true">&#8595;</span></a></div>
         </div>
         <div class="welcome-stage" data-visual>
           <div class="planet-visual" aria-hidden="true">
@@ -68,6 +68,28 @@
           </div>
           <button type="button" class="planet-pause" id="planet-pause" aria-pressed="false" hidden>Pause motion</button>
         </div>
+      </section>
+      <section class="landing-features" id="landing-features" aria-labelledby="landing-features-title" tabindex="-1">
+        <header><p class="eyebrow">THE DUSKTRANSLATE WORKFLOW</p><h2 id="landing-features-title">From first draft<br>to finished book.</h2></header>
+        <article class="landing-feature landing-feature-workbench">
+          <div><p class="eyebrow">01 / TRANSLATE</p><h3>Keep the original in sight.</h3><p>Bring your own AI provider key, draft one chapter at a time, and edit without losing your place in the source.</p></div>
+          <div class="feature-demo feature-translation" role="group" aria-label="Example of the source and translation side by side">
+            <div class="feature-toolbar"><strong>I Am a Cat</strong><small>CHAPTER 01</small></div>
+            <div class="feature-panes">
+              <div><small>SOURCE / JAPANESE</small><p lang="ja">&#21566;&#36649;&#12399;&#29483;&#12391;&#12354;&#12427;&#12290;&#21517;&#21069;&#12399;&#12414;&#12384;&#28961;&#12356;&#12290;</p><p lang="ja">&#12393;&#12371;&#12391;&#29983;&#12428;&#12383;&#12363;&#12392;&#12435;&#12392;&#35211;&#24403;&#12364;&#12388;&#12363;&#12396;&#12290;</p></div>
+              <div><small>TRANSLATION / ENGLISH</small><p>I am a cat. As yet I have no name.</p><p>Where I was born, I haven&rsquo;t the faintest idea.</p></div>
+            </div>
+          </div>
+        </article>
+        <article class="landing-feature">
+          <div><p class="eyebrow">02 / REVIEW</p><h3>See what changed.</h3><p>Compare chapter revisions and hand the draft to the next reviewer without losing the previous version.</p></div>
+          <div class="feature-demo feature-capture"><img src="/brand/walkthrough-review.webp" width="1210" height="710" loading="lazy" alt="The revision comparison shows Japanese source text alongside additions and removals between English drafts."></div>
+        </article>
+        <article class="landing-feature landing-feature-shelf">
+          <div><p class="eyebrow">03 / READ</p><h3>Pick up where you left off.</h3><p>Bookmark your spot, follow novels from public links, and check for new chapters on your Reading Shelf.</p></div>
+          <div class="feature-demo feature-capture"><img src="/brand/walkthrough-shelf.webp" width="825" height="477" loading="lazy" alt="An open book on the Reading Shelf shows new chapters, Continue reading and bookmark controls."></div>
+        </article>
+        <a class="landing-back" href="#welcome-title">Back to top <span aria-hidden="true">&#8593;</span></a>
       </section>
     </main>
     <section id="pricing" class="pricing-page" hidden aria-labelledby="pricing-title">

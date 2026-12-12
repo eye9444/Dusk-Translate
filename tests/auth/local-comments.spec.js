@@ -18,7 +18,7 @@ test('signed-in local project comments survive reopening without a cloud comment
     if(path.endsWith('/rpc/is_feedback_admin'))return route.fulfill({json:false});
     return route.fulfill({json:[]});
   });
-  await page.goto('/');await page.locator('#account').click();
+  await page.goto('/');await page.locator('#welcome-signin').click();
   await page.locator('#email').fill(user.email);await page.locator('#password').fill('SyntheticPassword123!');await page.locator('#auth-submit').click();
   await expect(page.locator('#account')).toHaveText('Account');
   await page.locator('#new-project').click();await page.locator('#new-title').fill('Local comment regression');

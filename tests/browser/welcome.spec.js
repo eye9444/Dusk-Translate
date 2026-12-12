@@ -34,22 +34,28 @@ test('public feature page is crawlable and usable on mobile',async({page})=>{
 test('feedback stays in the library and features remain accessible from the hero',async({page})=>{
   await page.goto('/');
   await expect(page.locator('#feedback')).toBeHidden();
-  await expect(page.locator('.welcome-links a',{hasText:'Explore features'})).toBeVisible();
+  await expect(page.locator('.masthead')).toBeHidden();
+  await page.getByRole('link',{name:'Explore features'}).click();
+  await expect(page).toHaveURL(/\/#landing-features$/);
+  await expect(page.locator('#landing-features-title')).toBeInViewport();
+  await expect(page.locator('#landing-features article')).toHaveCount(3);
+  await page.getByRole('link',{name:'Back to top'}).click();
   await page.locator('#welcome-guest').click();
   await expect(page.locator('#feedback')).toBeVisible();
+  await expect(page.locator('.masthead')).toBeVisible();
 });
-test('welcome layout fits desktop and mobile in both themes',async({page})=>{
-  for(const width of [1920,390,320]){
+for(const width of [1920,390,320]){
+  test(`welcome layout fits ${width}px in both themes`,async({page})=>{
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.setViewportSize({width,height:1080});await page.goto('/');
     for(const theme of ['dusk','eclipse']){
-      await page.evaluate(theme=>{localStorage.setItem('theme',theme);location.reload();},theme);
-      await page.waitForLoadState();await expect(page.locator('#welcome')).toBeVisible();
+      await page.evaluate(theme=>localStorage.setItem('theme',theme),theme);
+      await page.reload({waitUntil:'domcontentloaded'});
+      await expect(page.locator('#welcome')).toBeVisible();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      await page.screenshot({path:`/tmp/dusk-welcome-${theme}-${width}.png`,fullPage:true,animations:'disabled'});
     }
-  }
-});
+  });
+}
 test('primary actions use accessible white text on the deeper orange',async({page})=>{
   await page.goto('/');
   for(const theme of ['dusk','eclipse']){
