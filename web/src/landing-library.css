@@ -56,6 +56,7 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
 .app-window:has(#welcome:not([hidden])) > .masthead { display: none; }
 
 .welcome {
+  --planet-star-mask: radial-gradient(ellipse at 79% 45%, transparent 0 40%, #0004 53%, #000 77%);
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.02fr);
@@ -63,21 +64,42 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   min-height: 100svh;
   isolation: isolate;
 }
-.welcome::before {
+.welcome::before,
+.welcome::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
+  mask-image: var(--planet-star-mask), linear-gradient(black 78%, transparent 96%);
+  mask-composite: intersect;
+}
+.welcome::before {
   background: url('/brand/dusk-starfield.svg') center / 100% 100% no-repeat;
   opacity: .78;
-  mask-image: radial-gradient(ellipse at 76% 43%, transparent 0 24%, #0003 42%, #000 77%);
+}
+.welcome::after {
+  background:
+    radial-gradient(circle at 12% 17%, #fff 0 .9px, #dcdcff55 1.6px, transparent 3px),
+    radial-gradient(circle at 34% 10%, #fff 0 .8px, #dcdcff55 1.7px, transparent 3px),
+    radial-gradient(circle at 6% 69%, #fff 0 .8px, #dcdcff55 1.8px, transparent 3px),
+    radial-gradient(circle at 28% 74%, #fff 0 .9px, #dcdcff55 1.8px, transparent 3px);
+  opacity: .42;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome::after { animation: welcome-star-glitter 3.6s ease-in-out infinite; }
+  @keyframes welcome-star-glitter {
+    0%, 100% { opacity: .22; }
+    46% { opacity: .35; }
+    59% { opacity: .95; }
+    75% { opacity: .48; }
+  }
 }
 @media (max-width: 800px) {
+  .welcome { --planet-star-mask: radial-gradient(ellipse at 53% 19%, transparent 0 20%, #0004 39%, #000 74%); }
   .welcome::before {
     background-size: auto 100%;
     opacity: .66;
-    mask-image: radial-gradient(ellipse at 53% 19%, transparent 0 13%, #0004 35%, #000 74%);
   }
 }
 .welcome-copy {
@@ -194,7 +216,7 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   filter: blur(3px);
   mask-image:
     linear-gradient(to right, transparent, black 24% 76%, transparent),
-    linear-gradient(to bottom, transparent, rgb(0 0 0 / .8) 31%, black 65%);
+    linear-gradient(to bottom, transparent, rgb(0 0 0 / .8) 31%, black 65% 88%, transparent);
   mask-composite: intersect;
 }
 .welcome-explore-wave path { transform-origin: 50% 100%; }
@@ -255,7 +277,7 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   .welcome-copy { translate: 0 clamp(18px, 3.6svh, 40px); }
   .welcome-stage .planet-visual { translate: 0 clamp(-24px, -2.4svh, -10px); }
 }
-.landing-features { position: relative; isolation: isolate; max-width: 1480px; margin-inline: auto; padding: clamp(56px,9vw,130px) var(--edge); border-top: 1px solid var(--border); }
+.landing-features { position: relative; isolation: isolate; max-width: 1480px; margin-inline: auto; padding: clamp(56px,9vw,130px) var(--edge); }
 .landing-features::before {
   --walkthrough-star: rgb(233 228 255 / .28);
   content: '';
