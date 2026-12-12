@@ -55,11 +55,29 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
 .landing-main:has(> #welcome[hidden]) { display: none; }
 
 .welcome {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.02fr);
   align-items: stretch;
   min-height: calc(100svh - 76px);
   isolation: isolate;
+}
+.welcome::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url('/brand/dusk-starfield.svg') center / 100% 100% no-repeat;
+  opacity: .64;
+  mask-image: radial-gradient(ellipse at 76% 49%, transparent 0 24%, #0003 42%, #000 77%);
+}
+@media (max-width: 800px) {
+  .welcome::before {
+    background-size: auto 100%;
+    opacity: .56;
+    mask-image: radial-gradient(ellipse at 53% 19%, transparent 0 13%, #0004 35%, #000 74%);
+  }
 }
 .welcome-copy {
   position: relative;
@@ -164,7 +182,7 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   height: 100%;
   pointer-events: none;
 }
-.welcome-stage .planet-visual { overflow: clip; }
+.welcome-stage .planet-visual { overflow: clip; mix-blend-mode: screen; }
 .planet-visual img { object-fit: contain; transition: opacity .25s ease-out; }
 .planet-visual canvas { opacity: 0; transition: opacity .85s ease-out; }
 .planet-visual[data-scene-loading] img { opacity: 0; }
