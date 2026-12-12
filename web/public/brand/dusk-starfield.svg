@@ -1,8 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="none" fill="#e9e4ff">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="#f2efff" shape-rendering="geometricPrecision">
   <style>
+    .twinkle { filter: drop-shadow(0 0 .8px #e9e4ff); }
     @media (prefers-reduced-motion: no-preference) {
       .twinkle { animation: twinkle var(--period) ease-in-out var(--delay) infinite; }
-      @keyframes twinkle { 0%, 100% { opacity: .28; } 55% { opacity: .82; } }
+      @keyframes twinkle {
+        0%, 100% { opacity: .27; }
+        44% { opacity: .43; }
+        58% { opacity: 1; }
+        78% { opacity: .51; }
+      }
     }
   </style>
   <circle cx="557.0" cy="506.1" r="0.47" opacity="0.26" class="twinkle" style="--period:5s;--delay:-0s"/>

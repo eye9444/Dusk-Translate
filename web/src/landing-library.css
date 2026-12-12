@@ -70,13 +70,13 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   z-index: -1;
   pointer-events: none;
   background: url('/brand/dusk-starfield.svg') center / 100% 100% no-repeat;
-  opacity: .64;
+  opacity: .78;
   mask-image: radial-gradient(ellipse at 76% 43%, transparent 0 24%, #0003 42%, #000 77%);
 }
 @media (max-width: 800px) {
   .welcome::before {
     background-size: auto 100%;
-    opacity: .56;
+    opacity: .66;
     mask-image: radial-gradient(ellipse at 53% 19%, transparent 0 13%, #0004 35%, #000 74%);
   }
 }
@@ -251,7 +251,31 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
 @media (min-width: 801px) {
   .welcome-stage .planet-visual { translate: 0 clamp(-64px, -6svh, -28px); }
 }
-.landing-features { max-width: 1480px; margin-inline: auto; padding: clamp(56px,9vw,130px) var(--edge); border-top: 1px solid var(--border); }
+@media (min-width: 1100px) and (min-height: 720px) {
+  .welcome-copy { translate: 0 clamp(18px, 3.6svh, 40px); }
+  .welcome-stage .planet-visual { translate: 0 clamp(-24px, -2.4svh, -10px); }
+}
+.landing-features { position: relative; isolation: isolate; max-width: 1480px; margin-inline: auto; padding: clamp(56px,9vw,130px) var(--edge); border-top: 1px solid var(--border); }
+.landing-features::before {
+  --walkthrough-star: rgb(233 228 255 / .28);
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: min(740px, 100svh);
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 1.7% 9%, var(--walkthrough-star) 0 .7px, transparent 1.5px),
+    radial-gradient(circle at 3.8% 23%, var(--walkthrough-star) 0 .6px, transparent 1.3px),
+    radial-gradient(circle at 1.2% 39%, var(--walkthrough-star) 0 .8px, transparent 1.6px),
+    radial-gradient(circle at 4.2% 61%, var(--walkthrough-star) 0 .6px, transparent 1.4px),
+    radial-gradient(circle at 97.5% 4%, var(--walkthrough-star) 0 .8px, transparent 1.6px),
+    radial-gradient(circle at 95.9% 17%, var(--walkthrough-star) 0 .6px, transparent 1.3px),
+    radial-gradient(circle at 98.4% 30%, var(--walkthrough-star) 0 .7px, transparent 1.5px),
+    radial-gradient(circle at 96.3% 49%, var(--walkthrough-star) 0 .8px, transparent 1.6px),
+    radial-gradient(circle at 98.6% 73%, var(--walkthrough-star) 0 .6px, transparent 1.4px);
+  mask-image: linear-gradient(black, rgb(0 0 0 / .7) 28%, transparent);
+}
 @media (prefers-reduced-motion: no-preference) {
   .landing-features > :is(header, .landing-feature, .landing-back):not(:focus-within) {
     opacity: var(--feature-progress, 1);
