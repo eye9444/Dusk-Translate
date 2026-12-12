@@ -257,11 +257,24 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
     .landing-features > :is(header, .landing-feature, .landing-back):not(:focus-within) {
       animation: landing-feature-reveal linear both;
       animation-timeline: view(block);
-      animation-range: entry 0% entry 30%;
+      animation-range: entry 0% entry 75%;
+    }
+    .landing-feature {
+      view-timeline-name: --feature-entry;
+      view-timeline-axis: block;
+    }
+    .landing-features .landing-feature .feature-capture img {
+      animation: landing-feature-image-reveal linear both;
+      animation-timeline: --feature-entry;
+      animation-range: entry 0% entry 75%;
     }
     @keyframes landing-feature-reveal {
-      from { opacity: .2; translate: 0 12px; }
+      from { opacity: 0; translate: 0 12px; }
       to { opacity: 1; translate: 0 0; }
+    }
+    @keyframes landing-feature-image-reveal {
+      from { scale: 1.06; }
+      to { scale: 1; }
     }
   }
 }
