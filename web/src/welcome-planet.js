@@ -74,7 +74,7 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
       lastSlot = null;
       return;
     }
-    if (pointerDirty) {
+    if (pointerDirty && !handoff) {
       pointerDirty = false;
       const box = pointer && visual.getBoundingClientRect();
       if (box?.width && box.height) {
@@ -94,12 +94,14 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
       const dt = Math.min(elapsed, 70) / 1000;
       time += dt * scene.speed;
       if (handoff) entryMotionTime += dt * (0.4 + Math.min(entryMotionTime * 3, 1.6));
-      par = par.map((value, axis) => value + (target[axis] - value) * (1 - Math.exp(-2.4 * dt)));
-      if (elapsed > 65) slowFrames++;
-      else slowFrames = Math.max(0, slowFrames - 1);
-      if (slowFrames >= 10 && quality > 0.56) {
-        quality *= 0.8;
-        slowFrames = 0;
+      if (!handoff) {
+        par = par.map((value, axis) => value + (target[axis] - value) * (1 - Math.exp(-2.4 * dt)));
+        if (elapsed > 65) slowFrames++;
+        else slowFrames = Math.max(0, slowFrames - 1);
+        if (slowFrames >= 10 && quality > 0.56) {
+          quality *= 0.8;
+          slowFrames = 0;
+        }
       }
       draw();
     }
@@ -158,8 +160,10 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
     const dy = window.innerHeight / 2 - (box.top + y);
     const scale = Math.min(1.08, Math.min(window.innerWidth, window.innerHeight) * .83 / diameter);
     const duration = initial ? 360 : 1050;
-    // Lower the render cost while the canvas is moving and fading over the library.
-    quality = Math.min(quality, .78);
+    // Keep the existing render targets through the short handoff.
+    lastSlot = null;
+    lastFrame = 0;
+    entryMotionTime = 0;
 
     // Move the live artwork out of the landing view before that view is hidden.
     Object.assign(visual.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`,

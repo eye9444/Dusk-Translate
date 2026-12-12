@@ -120,10 +120,14 @@ test.describe('live planet',()=>{
     const stage=page.locator('.welcome-stage');
     await expect(stage).toHaveAttribute('data-rendered','true');
     const entry=page.locator('#library-entry');
-    // Sample during the click so software rendering cannot outlast the short overlay.
+    const sizeBefore=await stage.locator('canvas').evaluate(canvas=>[canvas.width,canvas.height]);
+    // Hold the short overlay while software WebGL gets a chance to poll the GPU.
     const entryStarted=await page.locator('#welcome-guest').evaluate(button=>{
-      button.click();
+      const schedule=window.setTimeout;
+      window.setTimeout=(callback,delay,...args)=>schedule(callback,delay===1100?60000:delay,...args);
+      try { button.click(); } finally { window.setTimeout=schedule; }
       const overlay=document.getElementById('library-entry');
+      for(const animation of overlay.getAnimations({subtree:true}))animation.pause();
       const artwork=overlay.querySelector('.planet-visual');
       const canvas=artwork?.querySelector('canvas');
       return !overlay.hidden && canvas?.clientWidth > artwork.clientWidth
@@ -132,6 +136,10 @@ test.describe('live planet',()=>{
     expect(entryStarted).toBe(true);
     await expect(page.locator('#library')).toBeVisible();
     await expect.poll(()=>page.evaluate(()=>window.entryDraws)).toBeGreaterThan(0);
+    expect(await entry.locator('canvas').evaluate(canvas=>[canvas.width,canvas.height])).toEqual(sizeBefore);
+    await entry.evaluate(overlay=>{
+      for(const animation of overlay.getAnimations({subtree:true}))animation.play();
+    });
     await expect(entry).toBeHidden();
     await expect(page.locator('.planet-visual canvas')).toHaveCount(0);
     await page.locator('#refresh').click();
