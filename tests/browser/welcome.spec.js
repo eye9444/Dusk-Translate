@@ -79,6 +79,28 @@ test('signed-out welcome never automatically opens release notes',async({page})=
 
 test.describe('live planet',()=>{
   test.use({reducedMotion:'no-preference'});
+  test('coalesces a burst of pointer moves into one layout read',async({page})=>{
+    await page.setViewportSize({width:1280,height:800});
+    await page.goto('/');
+    await expect(page.locator('.welcome-stage')).toHaveAttribute('data-rendered','true');
+    const reads=await page.locator('.welcome-stage .planet-visual').evaluate(async visual=>{
+      const original=visual.getBoundingClientRect;
+      let count=0;
+      visual.getBoundingClientRect=function(){ count++; return original.call(this); };
+      try {
+        for(let i=0;i<40;i++){
+          visual.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:800+i,clientY:300}));
+        }
+        const synchronous=count;
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        return [synchronous,count];
+      } finally {
+        delete visual.getBoundingClientRect;
+      }
+    });
+    expect(reads).toEqual([0,1]);
+  });
+
   test('the ready planet centres once and releases its canvas after guest entry',async({page})=>{
     await page.addInitScript(()=>{
       window.entryDraws=0;

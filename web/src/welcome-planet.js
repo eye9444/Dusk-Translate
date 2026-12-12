@@ -5,6 +5,7 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
   let scene, canvas, framing, loading, failed = false;
   let frame = 0, lastFrame = 0, time = 18, entryMotionTime = 0, quality = 1, slowFrames = 0;
+  let lastSlot = null, pointer = null, pointerDirty = false;
   let paused = false, onScreen = false, handoff;
   let modalOpen = false;
   let par = [0, 0], target = [0, 0];
@@ -69,11 +70,26 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
       releaseScene();
       return;
     }
-    if (!canAnimate()) return;
+    if (!canAnimate()) {
+      lastSlot = null;
+      return;
+    }
+    if (pointerDirty) {
+      pointerDirty = false;
+      const box = pointer && visual.getBoundingClientRect();
+      if (box?.width && box.height) {
+        target = [Math.max(-1, Math.min(1, (pointer.x - box.left) / box.width * 2 - 1)),
+          Math.max(-1, Math.min(1, 1 - (pointer.y - box.top) / box.height * 2))];
+      } else target = [0, 0];
+    }
     // The compositor moves the canvas while WebGL keeps the planet and belt turning.
-    const interval = handoff ? 1000 / 30 : 42;
+    const steering = !handoff && Math.hypot(target[0] - par[0], target[1] - par[1]) > .015;
+    const interval = 1000 / (handoff ? 30 : steering ? 60 : 24);
     const elapsed = lastFrame ? now - lastFrame : interval;
-    if (elapsed >= interval - 1) {
+    if (!lastFrame || lastSlot === null || now - lastSlot >= interval - 1) {
+      // Carry the fractional slot forward rather than losing it to refresh-rate rounding.
+      const late = lastSlot === null ? 0 : Math.max(0, now - lastSlot - interval);
+      lastSlot = now - (late % interval);
       lastFrame = now;
       const dt = Math.min(elapsed, 70) / 1000;
       time += dt * scene.speed;
@@ -185,12 +201,14 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
     else wake();
   };
   welcome.addEventListener('pointermove', event => {
-    if (paused || !finePointer.matches || mobile.matches) return;
-    const box = visual.getBoundingClientRect();
-    target = [Math.max(-1, Math.min(1, (event.clientX - box.left) / box.width * 2 - 1)),
-      Math.max(-1, Math.min(1, 1 - (event.clientY - box.top) / box.height * 2))];
+    if (paused || reduced.matches || !finePointer.matches || mobile.matches) return;
+    pointer = { x: event.clientX, y: event.clientY };
+    pointerDirty = true;
   }, { passive: true });
-  welcome.addEventListener('pointerleave', () => { target = [0, 0]; });
+  welcome.addEventListener('pointerleave', () => {
+    pointer = null;
+    pointerDirty = true;
+  });
 
   new IntersectionObserver(([entry]) => {
     onScreen = entry.isIntersecting;
