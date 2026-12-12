@@ -84,7 +84,7 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
     }
     // The compositor moves the canvas while WebGL keeps the planet and belt turning.
     const steering = !handoff && Math.hypot(target[0] - par[0], target[1] - par[1]) > .015;
-    const interval = 1000 / (handoff ? 30 : steering ? 60 : 24);
+    const interval = 1000 / (handoff || steering ? 30 : 24);
     const elapsed = lastFrame ? now - lastFrame : interval;
     if (!lastFrame || lastSlot === null || now - lastSlot >= interval - 1) {
       // Carry the fractional slot forward rather than losing it to refresh-rate rounding.

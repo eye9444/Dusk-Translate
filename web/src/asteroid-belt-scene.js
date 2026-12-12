@@ -788,6 +788,13 @@ function buildScene(renderer, P, disposables) {
   postScene.add(postTri)
 
   const beltN = new THREE.Vector3()
+  const lightAngle = (P.lightAngle * Math.PI) / 180
+  shared.uLight.value.set(Math.cos(lightAngle) * 0.9, Math.sin(lightAngle) * 0.9, P.lightFront).normalize()
+  shared.uOmega.value = ORBIT_K
+  planetMat.uniforms.uRelief.value = P.relief
+  planetMat.uniforms.uBeltShadow.value = P.beltShadow
+  for (const m of hazeMats) m.uniforms.uHaze.value = P.haze
+  renderer.setClearColor(0x000000, 1)
 
   const render = ({ time, width, height, dpr, par, quality, size, entryMotionTime }) => {
     const p = P
@@ -797,11 +804,7 @@ function buildScene(renderer, P, disposables) {
     const sh = Math.max(1, Math.round(height * sceneScale))
     if (sceneTarget.width !== sw || sceneTarget.height !== sh) sceneTarget.setSize(sw, sh)
 
-    // Light from lightAngle on screen, a little in front.
-    const la = (p.lightAngle * Math.PI) / 180
-    shared.uLight.value.set(Math.cos(la) * 0.9, Math.sin(la) * 0.9, p.lightFront).normalize()
     shared.uTime.value = time
-    shared.uOmega.value = ORBIT_K
 
     const tilt = p.tilt
     belt.rotation.set((tilt * Math.PI) / 180, 0, (p.roll * Math.PI) / 180, "ZXY")
@@ -810,12 +813,9 @@ function buildScene(renderer, P, disposables) {
     belt.updateMatrixWorld()
     beltN.set(0, 1, 0).applyQuaternion(belt.quaternion)
     planetMat.uniforms.uBeltN.value.copy(beltN)
-    planetMat.uniforms.uRelief.value = p.relief
-    planetMat.uniforms.uBeltShadow.value = p.beltShadow
     planet.rotation.y = time * 0.018 * p.spin + entryMotionTime * ENTRY_PLANET_SPIN
     planet.updateMatrixWorld(true)
     planetMat.uniforms.uRot.value.setFromMatrix4(planet.matrixWorld)
-    for (const m of hazeMats) m.uniforms.uHaze.value = p.haze
     if (starMat) starMat.uniforms.uDpr.value = dpr * sceneScale
     pxU.value = sh / (2 * Math.tan((FOV * Math.PI) / 360))
 
@@ -825,13 +825,12 @@ function buildScene(renderer, P, disposables) {
     const pitch = par[1] * 0.08
     camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist)
     camera.lookAt(0, 0, 0)
-    camera.aspect = width / height
-    camera.updateProjectionMatrix()
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+    if (camera.aspect !== width / height) {
+      camera.aspect = width / height
+      camera.updateProjectionMatrix()
+    }
 
     renderer.setRenderTarget(sceneTarget)
-    renderer.setClearColor(0x000000, 1)
-    renderer.clear()
     renderer.render(scene, camera)
     renderer.setRenderTarget(null)
 
