@@ -26,7 +26,7 @@ async function backend(context,state){
   });
 }
 async function login(page){
-  await page.goto('/');await page.locator('#account').click();await page.locator('#email').fill(baseUser.email);
+  await page.goto('/');await page.locator('#welcome-signin').click();await page.locator('#email').fill(baseUser.email);
   await page.locator('#password').fill('TestPassword123!');await page.locator('#auth-submit').click();await expect(page.locator('#account')).toHaveText('Account');
 }
 test('account language choice survives an entirely new browser context',async({page,context,browser,baseURL})=>{
@@ -43,7 +43,7 @@ test('account language choice survives an entirely new browser context',async({p
 });
 test('email registration offers the default pair after confirmation and only until it is saved',async({page,context})=>{
   const state={user:{...baseUser,user_metadata:{}},saves:0};await backend(context,state);
-  await page.goto('/');await page.locator('#account').click();await page.locator('#auth-switch').click();
+  await page.goto('/');await page.locator('#welcome-signin').click();await page.locator('#auth-switch').click();
   await page.locator('#email').fill(baseUser.email);await page.locator('#password').fill('TestPassword123!');await page.locator('#terms-accept').check();await page.locator('#auth-submit').click();
   await expect(page.locator('#auth-message')).toContainText('confirm your account');
   expect(state.user.user_metadata.dusk_language_setup_pending).toBe(true);
