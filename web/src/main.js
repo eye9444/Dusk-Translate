@@ -835,12 +835,15 @@ let featureRevealFrame = 0;
 function updateFeatureReveals() {
   featureRevealFrame = 0;
   const viewportHeight = document.documentElement.clientHeight;
+  const scroller = document.scrollingElement;
+  const remaining = scroller ? Math.max(0, scroller.scrollHeight - viewportHeight - scroller.scrollTop) : Infinity;
   for (const feature of featureReveals) {
     const { top, height } = feature.getBoundingClientRect();
     if (!height) continue;
-    const revealDistance = Math.min(height, viewportHeight) * .75;
-    const progress = Math.max(0, Math.min(1, (viewportHeight - top) / revealDistance));
-    feature.style.setProperty('--feature-progress', progress.toFixed(3));
+    const entered = viewportHeight - top;
+    const revealDistance = Math.max(1, Math.min(viewportHeight * .98, entered + remaining));
+    const progress = Math.max(0, Math.min(1, entered / revealDistance));
+    feature.style.setProperty('--feature-progress', (progress ** 1.8).toFixed(3));
   }
 }
 function queueFeatureReveals() {
