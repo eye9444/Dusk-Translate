@@ -155,18 +155,82 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   border-radius: 5px;
 }
 .welcome-actions .button-arrow { margin-left: 4px; vertical-align: middle; }
-.welcome-links { margin-top: 12px; }
-.welcome-links a {
-  display: inline-flex;
+.welcome-explore {
+  position: relative;
+  isolation: isolate;
+  grid-column: 1 / -1;
+  justify-self: center;
+  align-self: end;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  min-height: 44px;
-  color: var(--muted);
-  text-decoration: underline;
-  text-underline-offset: 5px;
+  justify-content: center;
+  gap: 5px;
+  margin: 0 auto 12px;
+  padding: 8px 14px;
+  width: max-content;
+  min-height: 52px;
+  color: var(--ink);
+  text-decoration: none;
   font-size: 13px;
 }
-.welcome-links a:hover { color: var(--ink); }
-.welcome .welcome-socials { margin: 0; gap: 4px; }
+.welcome-explore:hover { color: var(--accent); }
+.welcome-explore-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.welcome-explore svg { flex: none; }
+.welcome-explore-wave {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  left: 50%;
+  bottom: -12px;
+  width: min(1060px, 98vw);
+  height: clamp(42px, 7svh, 68px);
+  translate: -50% 0;
+  filter: blur(3px);
+  mask-image:
+    linear-gradient(to right, transparent, black 24% 76%, transparent),
+    linear-gradient(to bottom, transparent, rgb(0 0 0 / .8) 31%, black 65%);
+  mask-composite: intersect;
+}
+.welcome-explore-wave path { transform-origin: 50% 100%; }
+@supports (animation-timeline: scroll()) {
+  .welcome-explore-wave {
+    animation: explore-wave-dissolve linear both;
+  }
+  .welcome-explore:not(:focus-visible) .welcome-explore-label {
+    animation: explore-label-fade linear both;
+  }
+  .welcome-explore-wave,
+  .welcome-explore:not(:focus-visible) .welcome-explore-label {
+    animation-timeline: scroll(root block);
+    animation-range: 0px 200px;
+  }
+  @keyframes explore-wave-dissolve {
+    from { opacity: 1; }
+    to { opacity: 0; filter: blur(14px); }
+  }
+  @keyframes explore-label-fade {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .welcome-explore-wave,
+    .welcome-explore:not(:focus-visible) .welcome-explore-label {
+      animation-timing-function: steps(1, jump-start);
+      animation-range: 1px 2px;
+    }
+  }
+}
+.welcome-explore-arrow { color: var(--accent); }
+@media (min-width: 1100px) and (min-height: 720px) {
+  .welcome-explore { position: absolute; inset: auto 0 0; z-index: 2; }
+}
+.welcome .welcome-socials { margin: 18px 0 0; gap: 4px; }
 .welcome .welcome-socials a {
   display: grid;
   place-items: center;
@@ -188,6 +252,19 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   .welcome-stage .planet-visual { translate: 0 clamp(-64px, -6svh, -28px); }
 }
 .landing-features { max-width: 1480px; margin-inline: auto; padding: clamp(56px,9vw,130px) var(--edge); border-top: 1px solid var(--border); }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .landing-features > :is(header, .landing-feature, .landing-back):not(:focus-within) {
+      animation: landing-feature-reveal linear both;
+      animation-timeline: view(block);
+      animation-range: entry 0% entry 30%;
+    }
+    @keyframes landing-feature-reveal {
+      from { opacity: .2; translate: 0 12px; }
+      to { opacity: 1; translate: 0 0; }
+    }
+  }
+}
 .landing-features h2 { margin: .25em 0 .7em; font-size: clamp(38px,7vw,100px); line-height: .99; letter-spacing: -.065em; }
 .landing-feature { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); align-items: center; gap: clamp(24px,5vw,76px); padding-block: clamp(32px,6vw,84px); border-top: 1px solid var(--border); }
 .landing-feature h3 { margin: .3em 0; font-size: clamp(25px,3.4vw,48px); letter-spacing: -.04em; }
@@ -326,13 +403,18 @@ body:not(.eclipse, .workspace-open, .reader-open):has(#library:not([hidden])):no
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .welcome-copy > :is(h1, p, .welcome-actions, .welcome-links, .welcome-socials),
+  .welcome-copy > :is(h1, p, .welcome-actions, .welcome-socials),
+  .welcome-explore,
   .app-window:has(#welcome:not([hidden])) > .masthead #brand,
   .app-window:has(#welcome:not([hidden])) > .masthead nav > * { animation: welcome-settle .95s ease-out both; }
   .welcome-copy > p { animation-delay: .12s; }
   .welcome-copy > .welcome-actions { animation-delay: .22s; }
-  .welcome-copy > .welcome-links { animation-delay: .3s; }
-  .welcome-copy > .welcome-socials { animation-delay: .36s; }
+  .welcome-explore:focus-visible { animation: none; }
+  .welcome-explore-arrow { animation: explore-nudge 2.9s ease-in-out 1s infinite; }
+  .explore-wave-back { animation: explore-drift-back 14s ease-in-out -5s infinite; }
+  .explore-wave-front { animation: explore-drift-front 19s ease-in-out -8s infinite; }
+  .welcome-copy > .welcome-socials,
+  .welcome-explore { animation-delay: .36s; }
   .app-window:has(#welcome:not([hidden])) > .masthead nav > *:nth-child(1) { animation-delay: .16s; }
   .app-window:has(#welcome:not([hidden])) > .masthead nav > *:nth-child(2) { animation-delay: .2s; }
   .app-window:has(#welcome:not([hidden])) > .masthead nav > *:nth-child(3) { animation-delay: .24s; }
@@ -340,6 +422,18 @@ body:not(.eclipse, .workspace-open, .reader-open):has(#library:not([hidden])):no
   .welcome-stage .planet-visual { animation: welcome-scene-in 1.35s ease-out both; }
   @keyframes welcome-settle { from { opacity: 0; transform: translateY(14px); } }
   @keyframes welcome-scene-in { from { opacity: 0; } }
+  @keyframes explore-nudge { 0%, 60%, 100% { transform: translateY(0); } 26% { transform: translateY(4px); } 42% { transform: translateY(-1px); } }
+  @keyframes explore-drift-back {
+    0%, 100% { transform: translateX(-5%) scaleY(.9); }
+    32% { transform: translateX(1%) scaleY(1); }
+    67% { transform: translateX(5%) scaleY(.93); }
+  }
+  @keyframes explore-drift-front {
+    0%, 100% { transform: translateX(-3%) scaleY(.88); }
+    26% { transform: translateX(2%) scaleY(.96); }
+    57% { transform: translateX(5%) scaleY(1.08); }
+    78% { transform: translateX(1%) scaleY(.94); }
+  }
   @media (hover: hover) and (pointer: fine) {
     .welcome-actions button { transition: transform .15s ease-out, background-color .15s ease-out; }
     .welcome-actions button:hover { transform: translateY(-1px); }

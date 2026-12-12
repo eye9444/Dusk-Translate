@@ -834,7 +834,7 @@ const communityLinks=el('nav','feedback-contacts welcome-socials');communityLink
 communityLinks.append(...[...contact.children].map(link=>link.cloneNode(true)));
 const github=el('a','');github.href='https://github.com/eye9444/Dusk-Translate';github.target='_blank';github.rel='noopener noreferrer';github.title='DuskTranslate on GitHub';github.setAttribute('aria-label',github.title);
 github.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .7a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.2.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.3 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.1c0 .4.2.7.8.6A11.5 11.5 0 0 0 12 .7Z"/></svg>';
-communityLinks.append(github);document.querySelector('.welcome-links').after(communityLinks);
+communityLinks.append(github);document.querySelector('.welcome-copy').append(communityLinks);
 const myTickets=button('My tickets',openFeedbackHub);myTickets.type='button';$('feedback-form').querySelector('.dialog-actions').prepend(myTickets);
 $('feedback-inbox').onclick=openFeedbackHub;
 setInterval(()=>{if(!document.hidden)void refreshTicketBadge();},30000);
