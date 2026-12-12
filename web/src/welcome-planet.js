@@ -84,7 +84,19 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
     }
     // The compositor moves the canvas while WebGL keeps the planet and belt turning.
     const steering = !handoff && Math.hypot(target[0] - par[0], target[1] - par[1]) > .015;
-    const interval = 1000 / (handoff || steering ? 30 : 24);
+    if (handoff) {
+      const gap = handoff.lastRefresh === null ? 0 : now - handoff.lastRefresh;
+      handoff.lastRefresh = now;
+      // Leave the compositor more room after missed frames; never queue catch-up draws.
+      if (gap > 42) {
+        handoff.fps = Math.max(12, handoff.fps - (gap > 65 ? 12 : 6));
+        handoff.stableFrames = 0;
+      } else if (++handoff.stableFrames >= 8) {
+        handoff.fps = Math.min(30, handoff.fps + 3);
+        handoff.stableFrames = 0;
+      }
+    }
+    const interval = 1000 / (handoff ? handoff.fps : steering ? 30 : 24);
     const elapsed = lastFrame ? now - lastFrame : interval;
     if (!lastFrame || lastSlot === null || now - lastSlot >= interval - 1) {
       // Carry the fractional slot forward rather than losing it to refresh-rate rounding.
@@ -188,7 +200,8 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
         { opacity: 0 },
       ], timing);
       // A missing animation event must never leave an overlay covering the library.
-      const entry = { motion, fade, timeout: setTimeout(finish, duration + 50) };
+      const entry = { motion, fade, timeout: setTimeout(finish, duration + 50),
+        lastRefresh: null, stableFrames: 0, fps: 24 };
       handoff = entry;
       wake();
       fade.finished.then(() => { if (handoff === entry) finish(); }, () => {});

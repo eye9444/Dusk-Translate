@@ -138,7 +138,7 @@ test.describe('live planet',()=>{
     await expect.poll(()=>page.evaluate(()=>window.entryDraws)).toBeGreaterThan(0);
     expect(await entry.locator('canvas').evaluate(canvas=>[canvas.width,canvas.height])).toEqual(sizeBefore);
     await entry.evaluate(overlay=>{
-      for(const animation of overlay.getAnimations({subtree:true}))animation.play();
+      for(const animation of overlay.getAnimations({subtree:true}))animation.finish();
     });
     await expect(entry).toBeHidden();
     await expect(page.locator('.planet-visual canvas')).toHaveCount(0);
