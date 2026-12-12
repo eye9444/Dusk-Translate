@@ -12,7 +12,7 @@ for(const width of [390,1280])test(`new and import project checkbox stays beside
    if(url.pathname.endsWith('/user'))return route.fulfill({json:user});
    return route.fulfill({json:[]});
  });
- await page.goto('/');await page.locator('#account').click();
+ await page.goto('/');await page.locator('#welcome-signin').click();
  await page.locator('#email').fill(user.email);await page.locator('#password').fill('TestPassword123!');await page.locator('#auth-submit').click();
  await expect(page.locator('#account')).toHaveText('Account');
  for(const button of ['#new-project','#import-project']){

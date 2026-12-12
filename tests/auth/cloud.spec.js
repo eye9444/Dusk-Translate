@@ -52,7 +52,7 @@ async function backend(context,state){
   });
 }
 async function signin(page,remember=true){
-  await page.goto('/');await page.locator('#account').click();await page.locator('#email').fill(user.email);await page.locator('#password').fill('TestPassword123!');
+  await page.goto('/');await page.locator('#welcome-signin').click();await page.locator('#email').fill(user.email);await page.locator('#password').fill('TestPassword123!');
   await page.locator('#remember-me').setChecked(remember);await page.locator('#auth-submit').click();await expect(page.locator('#account')).toHaveText('Account');
 }
 test('cloud saves original, translation, glossary and position across a fresh browser',async({page,context,browser})=>{

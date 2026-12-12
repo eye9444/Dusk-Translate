@@ -181,7 +181,7 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
   };
   welcome.addEventListener('pointermove', event => {
     if (paused || !finePointer.matches || mobile.matches) return;
-    const box = stage.getBoundingClientRect();
+    const box = visual.getBoundingClientRect();
     target = [Math.max(-1, Math.min(1, (event.clientX - box.left) / box.width * 2 - 1)),
       Math.max(-1, Math.min(1, 1 - (event.clientY - box.top) / box.height * 2))];
   }, { passive: true });

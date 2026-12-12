@@ -34,9 +34,15 @@ test('public feature page is crawlable and usable on mobile',async({page})=>{
 test('feedback stays in the library and features remain accessible from the hero',async({page})=>{
   await page.goto('/');
   await expect(page.locator('#feedback')).toBeHidden();
-  await expect(page.locator('.welcome-links a',{hasText:'Explore features'})).toBeVisible();
+  await expect(page.locator('.masthead')).toBeHidden();
+  await page.getByRole('link',{name:'Explore features'}).click();
+  await expect(page).toHaveURL(/\/#landing-features$/);
+  await expect(page.locator('#landing-features-title')).toBeInViewport();
+  await expect(page.locator('#landing-features article')).toHaveCount(3);
+  await page.getByRole('link',{name:'Back to top'}).click();
   await page.locator('#welcome-guest').click();
   await expect(page.locator('#feedback')).toBeVisible();
+  await expect(page.locator('.masthead')).toBeVisible();
 });
 test('welcome layout fits desktop and mobile in both themes',async({page})=>{
   for(const width of [1920,390,320]){

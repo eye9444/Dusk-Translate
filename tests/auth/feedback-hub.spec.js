@@ -49,7 +49,7 @@ async function signIn(page,{admin=false}={}){
     }
     return route.fulfill({json:[]});
   });
-  await page.goto('/');await page.locator('#account').click();
+  await page.goto('/');await page.locator('#welcome-signin').click();
   await page.locator('#email').fill(user.email);await page.locator('#password').fill('SyntheticPassword123!');await page.locator('#auth-submit').click();
   await expect(page.locator('#account')).toHaveText('Account');
   // Wait for the separate badge load before counting requests made by opening the hub.

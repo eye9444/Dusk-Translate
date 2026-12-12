@@ -821,6 +821,15 @@ for(const [label,url,path] of [
   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');shape.setAttribute('d',path);svg.append(shape);link.append(svg);contact.append(link);
 }
 $('feedback-title').after(contact);
+if ('IntersectionObserver' in window) {
+  const featureObserver = new IntersectionObserver((entries, observer) => {
+    for (const entry of entries) if (entry.isIntersecting) {
+      entry.target.classList.add('is-in-view');
+      observer.unobserve(entry.target);
+    }
+  }, {threshold:.35});
+  document.querySelectorAll('.feature-demo').forEach(demo => featureObserver.observe(demo));
+}
 const communityLinks=el('nav','feedback-contacts welcome-socials');communityLinks.setAttribute('aria-label','Community links');
 communityLinks.append(...[...contact.children].map(link=>link.cloneNode(true)));
 const github=el('a','');github.href='https://github.com/eye9444/Dusk-Translate';github.target='_blank';github.rel='noopener noreferrer';github.title='DuskTranslate on GitHub';github.setAttribute('aria-label',github.title);
