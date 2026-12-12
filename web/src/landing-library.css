@@ -345,6 +345,9 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   bottom: auto;
 }
 .library-entry picture { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .library-entry { display: none; }
+}
 
 #library:not([hidden]) { min-height: calc(100dvh - 76px); }
 #library .sidebar { background: #080808; border-color: var(--border); }

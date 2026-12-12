@@ -123,13 +123,12 @@ test.describe('live planet',()=>{
     await page.goto('/');
     await expect(page.locator('.welcome-stage')).toHaveAttribute('data-rendered','true');
     const entry=page.locator('#library-entry');
-    // Hold app timers so the normal deadline cannot finish the animation first.
-    const now=new Date();
-    await page.clock.install({time:now});
-    await page.clock.pauseAt(new Date(now.getTime()+100));
     const entryStarted=await page.locator('#welcome-guest').evaluate(button=>{
       const overlay=document.getElementById('library-entry');
-      button.click();
+      // Hold the handoff fallback without freezing the browser's media-query updates.
+      const schedule=window.setTimeout;
+      window.setTimeout=(callback,delay,...args)=>schedule(callback,delay===1100?60000:delay,...args);
+      try { button.click(); } finally { window.setTimeout=schedule; }
       for(const animation of overlay.getAnimations({subtree:true}))animation.pause();
       return !overlay.hidden;
     });

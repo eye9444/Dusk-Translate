@@ -64,6 +64,11 @@ export function createWelcomePlanet({ welcome, stage, overlay, pause }) {
 
   function tick(now) {
     frame = 0;
+    if (handoff && reduced.matches) {
+      finish();
+      releaseScene();
+      return;
+    }
     if (!canAnimate()) return;
     // The compositor moves the canvas while WebGL keeps the planet and belt turning.
     const interval = handoff ? 1000 / 30 : 42;
