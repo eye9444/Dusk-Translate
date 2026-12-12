@@ -253,29 +253,11 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
 }
 .landing-features { max-width: 1480px; margin-inline: auto; padding: clamp(56px,9vw,130px) var(--edge); border-top: 1px solid var(--border); }
 @media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .landing-features > :is(header, .landing-feature, .landing-back):not(:focus-within) {
-      animation: landing-feature-reveal linear both;
-      animation-timeline: view(block);
-      animation-range: entry 0% entry 75%;
-    }
-    .landing-feature {
-      view-timeline-name: --feature-entry;
-      view-timeline-axis: block;
-    }
-    .landing-features .landing-feature .feature-capture img {
-      animation: landing-feature-image-reveal linear both;
-      animation-timeline: --feature-entry;
-      animation-range: entry 0% entry 75%;
-    }
-    @keyframes landing-feature-reveal {
-      from { opacity: 0; translate: 0 12px; }
-      to { opacity: 1; translate: 0 0; }
-    }
-    @keyframes landing-feature-image-reveal {
-      from { scale: 1.06; }
-      to { scale: 1; }
-    }
+  .landing-features > :is(header, .landing-feature, .landing-back):not(:focus-within) {
+    opacity: var(--feature-progress, 1);
+  }
+  .landing-feature .feature-capture img {
+    scale: calc(1 + (1 - var(--feature-progress, 1)) * .06);
   }
 }
 .landing-features h2 { margin: .25em 0 .7em; font-size: clamp(38px,7vw,100px); line-height: .99; letter-spacing: -.065em; }
@@ -300,9 +282,7 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
 .landing-back { color: var(--muted); }
 @media (prefers-reduced-motion: no-preference) {
   .feature-translation.is-in-view .feature-panes > div + div { animation: feature-draft-in .65s ease-out both; }
-  .feature-capture.is-in-view img { animation: feature-capture-in .7s ease-out both; }
   @keyframes feature-draft-in { from { opacity: .25; transform: translateY(9px); } }
-  @keyframes feature-capture-in { from { opacity: .55; transform: scale(1.025); } }
 }
 @media (max-width: 760px) {
   .landing-feature, .landing-feature-workbench > div:first-child { grid-template-columns: minmax(0,1fr); }

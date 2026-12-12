@@ -828,7 +828,28 @@ if ('IntersectionObserver' in window) {
       observer.unobserve(entry.target);
     }
   }, {threshold:.35});
-  document.querySelectorAll('.feature-demo').forEach(demo => featureObserver.observe(demo));
+  document.querySelectorAll('.feature-translation').forEach(demo => featureObserver.observe(demo));
+}
+const featureReveals = [...document.querySelectorAll('.landing-features > :is(header, .landing-feature, .landing-back)')];
+let featureRevealFrame = 0;
+function updateFeatureReveals() {
+  featureRevealFrame = 0;
+  const viewportHeight = document.documentElement.clientHeight;
+  for (const feature of featureReveals) {
+    const { top, height } = feature.getBoundingClientRect();
+    if (!height) continue;
+    const revealDistance = Math.min(height, viewportHeight) * .75;
+    const progress = Math.max(0, Math.min(1, (viewportHeight - top) / revealDistance));
+    feature.style.setProperty('--feature-progress', progress.toFixed(3));
+  }
+}
+function queueFeatureReveals() {
+  if (!featureRevealFrame) featureRevealFrame = requestAnimationFrame(updateFeatureReveals);
+}
+if (featureReveals.length) {
+  window.addEventListener('scroll', queueFeatureReveals, { passive: true, capture: true });
+  window.addEventListener('resize', queueFeatureReveals);
+  queueFeatureReveals();
 }
 const communityLinks=el('nav','feedback-contacts welcome-socials');communityLinks.setAttribute('aria-label','Community links');
 communityLinks.append(...[...contact.children].map(link=>link.cloneNode(true)));
