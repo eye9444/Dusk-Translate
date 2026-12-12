@@ -4,10 +4,10 @@
     @media (prefers-reduced-motion: no-preference) {
       .twinkle { animation: twinkle var(--period) ease-in-out var(--delay) infinite; }
       @keyframes twinkle {
-        0%, 100% { opacity: .27; }
-        44% { opacity: .43; }
+        0%, 100% { opacity: .53; }
+        35% { opacity: .62; }
         58% { opacity: 1; }
-        78% { opacity: .51; }
+        78% { opacity: .69; }
       }
     }
   </style>
@@ -18,7 +18,7 @@
   <circle cx="410.0" cy="202.1" r="0.68" opacity="0.55"/>
   <circle cx="515.1" cy="433.9" r="0.46" opacity="0.30"/>
   <circle cx="979.4" cy="117.0" r="0.46" opacity="0.22"/>
-  <circle cx="699.7" cy="241.2" r="1.13" opacity="0.42"/>
+  <circle cx="699.7" cy="241.2" r="1.13" opacity="0.42" class="twinkle" style="--period:2.7s;--delay:-0.3s"/>
   <circle cx="143.1" cy="237.2" r="0.71" opacity="0.54"/>
   <circle cx="1176.2" cy="837.8" r="0.63" opacity="0.53"/>
   <circle cx="242.3" cy="135.7" r="0.51" opacity="0.40"/>
@@ -51,7 +51,7 @@
   <circle cx="1313.7" cy="208.0" r="1.02" opacity="0.27"/>
   <circle cx="1222.9" cy="54.6" r="0.54" opacity="0.39"/>
   <circle cx="675.4" cy="760.5" r="0.45" opacity="0.75"/>
-  <circle cx="25.2" cy="331.7" r="1.23" opacity="0.66"/>
+  <circle cx="25.2" cy="331.7" r="1.23" opacity="0.66" class="twinkle" style="--period:4.4s;--delay:-2.6s"/>
   <circle cx="1085.1" cy="356.4" r="0.89" opacity="0.33"/>
   <circle cx="888.2" cy="515.5" r="0.69" opacity="0.38"/>
   <circle cx="329.6" cy="138.6" r="0.53" opacity="0.26"/>
@@ -68,7 +68,7 @@
   <circle cx="614.2" cy="540.4" r="0.46" opacity="0.30"/>
   <circle cx="221.4" cy="802.3" r="0.46" opacity="0.70"/>
   <circle cx="161.0" cy="229.1" r="0.45" opacity="0.60"/>
-  <circle cx="677.7" cy="14.1" r="1.10" opacity="0.64"/>
+  <circle cx="677.7" cy="14.1" r="1.10" opacity="0.64" class="twinkle" style="--period:6.1s;--delay:-4.9s"/>
   <circle cx="258.4" cy="147.1" r="0.56" opacity="0.31"/>
   <circle cx="1326.3" cy="422.1" r="0.57" opacity="0.25"/>
   <circle cx="506.4" cy="743.1" r="0.72" opacity="0.76"/>
@@ -92,7 +92,7 @@
   <circle cx="163.4" cy="125.0" r="0.54" opacity="0.36"/>
   <circle cx="1298.5" cy="212.9" r="0.62" opacity="0.75"/>
   <circle cx="1356.4" cy="314.0" r="1.15" opacity="0.60"/>
-  <circle cx="622.7" cy="225.8" r="0.85" opacity="0.70"/>
+  <circle cx="622.7" cy="225.8" r="0.85" opacity="0.70" class="twinkle" style="--period:2.7s;--delay:-0.5s"/>
   <circle cx="1213.6" cy="20.3" r="0.97" opacity="0.72"/>
   <circle cx="1148.2" cy="228.7" r="0.56" opacity="0.67"/>
   <circle cx="172.9" cy="762.2" r="1.13" opacity="0.44"/>
@@ -100,14 +100,14 @@
   <circle cx="626.0" cy="553.8" r="0.86" opacity="0.26"/>
   <circle cx="782.2" cy="215.6" r="0.71" opacity="0.67"/>
   <circle cx="317.3" cy="572.3" r="0.60" opacity="0.37"/>
-  <circle cx="456.9" cy="382.0" r="1.12" opacity="0.31"/>
+  <circle cx="456.9" cy="382.0" r="1.12" opacity="0.31" class="twinkle" style="--period:4.4s;--delay:-2.8s"/>
   <circle cx="593.1" cy="182.1" r="0.48" opacity="0.39"/>
   <circle cx="963.3" cy="400.4" r="0.46" opacity="0.62"/>
   <circle cx="700.7" cy="113.9" r="1.19" opacity="0.53"/>
   <circle cx="1269.4" cy="406.3" r="0.74" opacity="0.49"/>
   <circle cx="1177.0" cy="301.8" r="0.52" opacity="0.33"/>
   <circle cx="1336.2" cy="476.8" r="0.93" opacity="0.26"/>
-  <circle cx="488.4" cy="474.8" r="1.06" opacity="0.41"/>
+  <circle cx="488.4" cy="474.8" r="1.06" opacity="0.41" class="twinkle" style="--period:6.1s;--delay:-5.1s"/>
   <circle cx="782.3" cy="577.0" r="1.03" opacity="0.39"/>
   <circle cx="759.2" cy="805.8" r="1.07" opacity="0.76"/>
   <circle cx="877.6" cy="561.0" r="0.46" opacity="0.66"/>
@@ -131,7 +131,7 @@
   <circle cx="412.1" cy="225.0" r="0.46" opacity="0.40"/>
   <circle cx="1423.7" cy="757.6" r="0.73" opacity="0.44"/>
   <circle cx="558.5" cy="447.1" r="0.89" opacity="0.65" class="twinkle" style="--period:5s;--delay:-9s"/>
-  <circle cx="486.7" cy="2.6" r="1.16" opacity="0.51"/>
+  <circle cx="486.7" cy="2.6" r="1.16" opacity="0.51" class="twinkle" style="--period:2.7s;--delay:-0.7s"/>
   <circle cx="265.1" cy="753.0" r="0.76" opacity="0.23"/>
   <circle cx="1360.8" cy="689.7" r="1.05" opacity="0.66"/>
   <circle cx="115.3" cy="480.7" r="0.79" opacity="0.71"/>
@@ -146,7 +146,7 @@
   <circle cx="667.6" cy="785.3" r="0.69" opacity="0.69"/>
   <circle cx="814.7" cy="717.7" r="0.45" opacity="0.24"/>
   <circle cx="987.3" cy="750.3" r="1.10" opacity="0.58"/>
-  <circle cx="113.7" cy="105.5" r="0.82" opacity="0.44"/>
+  <circle cx="113.7" cy="105.5" r="0.82" opacity="0.44" class="twinkle" style="--period:4.4s;--delay:-3.0s"/>
   <circle cx="909.0" cy="52.5" r="0.91" opacity="0.47" class="twinkle" style="--period:8s;--delay:-4s"/>
   <circle cx="523.9" cy="583.2" r="0.72" opacity="0.25"/>
   <circle cx="462.1" cy="180.8" r="0.48" opacity="0.25"/>

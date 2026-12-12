@@ -64,8 +64,7 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
   min-height: 100svh;
   isolation: isolate;
 }
-.welcome::before,
-.welcome::after {
+.welcome::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -77,23 +76,6 @@ body:has(#library:not([hidden])):not(.workspace-open, :has(#reader:not([hidden])
 .welcome::before {
   background: url('/brand/dusk-starfield.svg') center / 100% 100% no-repeat;
   opacity: .78;
-}
-.welcome::after {
-  background:
-    radial-gradient(circle at 12% 17%, #fff 0 .9px, #dcdcff55 1.6px, transparent 3px),
-    radial-gradient(circle at 34% 10%, #fff 0 .8px, #dcdcff55 1.7px, transparent 3px),
-    radial-gradient(circle at 6% 69%, #fff 0 .8px, #dcdcff55 1.8px, transparent 3px),
-    radial-gradient(circle at 28% 74%, #fff 0 .9px, #dcdcff55 1.8px, transparent 3px);
-  opacity: .42;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .welcome::after { animation: welcome-star-glitter 3.6s ease-in-out infinite; }
-  @keyframes welcome-star-glitter {
-    0%, 100% { opacity: .22; }
-    46% { opacity: .35; }
-    59% { opacity: .95; }
-    75% { opacity: .48; }
-  }
 }
 @media (max-width: 800px) {
   .welcome { --planet-star-mask: radial-gradient(ellipse at 53% 19%, transparent 0 20%, #0004 39%, #000 74%); }
