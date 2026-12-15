@@ -304,7 +304,7 @@ const mtlProjectToggle = localMenuAction('host-mtl-project','Disable machine tra
   send('editor:action',{action:'mtl-policy-write',allowed:!mtlAllowed});
 });
 mtlProjectToggle.hidden=true;
-toolMenu.prepend(mtlToggle,mtlProjectToggle);
+toolMenu.append(mtlToggle,mtlProjectToggle);
 dictionaryButton.addEventListener('click',()=>{
   if (cloudProject && !toolMenu.hidden) send('editor:action',{action:'mtl-policy-read'});
 });
@@ -625,7 +625,7 @@ function labelShortcuts() {
 window.addEventListener('DOMContentLoaded',()=>{
   const groups = [
     ['Chapters and files',['btn-import','host-chapters','host-images']],
-    ['Translation',['host-custom-prompt','host-dictionary','host-spellcheck','host-ruby']],
+    ['Translation',['host-mtl-toggle','host-mtl-project','host-custom-prompt','host-dictionary','host-spellcheck','host-ruby']],
     ['Review',['host-find-replace','host-undo-find-replace','host-consistency','host-comments']],
     ['', ['host-shortcuts']],
   ];
