@@ -821,11 +821,44 @@ for(const [label,url,path] of [
   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');shape.setAttribute('d',path);svg.append(shape);link.append(svg);contact.append(link);
 }
 $('feedback-title').after(contact);
+if ('IntersectionObserver' in window) {
+  const featureObserver = new IntersectionObserver((entries, observer) => {
+    for (const entry of entries) if (entry.isIntersecting) {
+      entry.target.classList.add('is-in-view');
+      observer.unobserve(entry.target);
+    }
+  }, {threshold:.35});
+  document.querySelectorAll('.feature-translation').forEach(demo => featureObserver.observe(demo));
+}
+const featureReveals = [...document.querySelectorAll('.landing-features > :is(header, .landing-feature, .landing-back)')];
+let featureRevealFrame = 0;
+function updateFeatureReveals() {
+  featureRevealFrame = 0;
+  const viewportHeight = document.documentElement.clientHeight;
+  const scroller = document.scrollingElement;
+  const remaining = scroller ? Math.max(0, scroller.scrollHeight - viewportHeight - scroller.scrollTop) : Infinity;
+  for (const feature of featureReveals) {
+    const { top, height } = feature.getBoundingClientRect();
+    if (!height) continue;
+    const entered = viewportHeight - top;
+    const revealDistance = Math.max(1, Math.min(viewportHeight * .98, entered + remaining));
+    const progress = Math.max(0, Math.min(1, entered / revealDistance));
+    feature.style.setProperty('--feature-progress', (progress ** 1.8).toFixed(3));
+  }
+}
+function queueFeatureReveals() {
+  if (!featureRevealFrame) featureRevealFrame = requestAnimationFrame(updateFeatureReveals);
+}
+if (featureReveals.length) {
+  window.addEventListener('scroll', queueFeatureReveals, { passive: true, capture: true });
+  window.addEventListener('resize', queueFeatureReveals);
+  queueFeatureReveals();
+}
 const communityLinks=el('nav','feedback-contacts welcome-socials');communityLinks.setAttribute('aria-label','Community links');
 communityLinks.append(...[...contact.children].map(link=>link.cloneNode(true)));
 const github=el('a','');github.href='https://github.com/eye9444/Dusk-Translate';github.target='_blank';github.rel='noopener noreferrer';github.title='DuskTranslate on GitHub';github.setAttribute('aria-label',github.title);
 github.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .7a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.2.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.3 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.1c0 .4.2.7.8.6A11.5 11.5 0 0 0 12 .7Z"/></svg>';
-communityLinks.append(github);document.querySelector('.welcome-links').after(communityLinks);
+communityLinks.append(github);document.querySelector('.welcome-copy').append(communityLinks);
 const myTickets=button('My tickets',openFeedbackHub);myTickets.type='button';$('feedback-form').querySelector('.dialog-actions').prepend(myTickets);
 $('feedback-inbox').onclick=openFeedbackHub;
 setInterval(()=>{if(!document.hidden)void refreshTicketBadge();},30000);

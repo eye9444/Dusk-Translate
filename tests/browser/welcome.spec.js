@@ -34,22 +34,28 @@ test('public feature page is crawlable and usable on mobile',async({page})=>{
 test('feedback stays in the library and features remain accessible from the hero',async({page})=>{
   await page.goto('/');
   await expect(page.locator('#feedback')).toBeHidden();
-  await expect(page.locator('.welcome-links a',{hasText:'Explore features'})).toBeVisible();
+  await expect(page.locator('.masthead')).toBeHidden();
+  await page.getByRole('link',{name:'Explore features'}).click();
+  await expect(page).toHaveURL(/\/#landing-features$/);
+  await expect(page.locator('#landing-features-title')).toBeInViewport();
+  await expect(page.locator('#landing-features article')).toHaveCount(3);
+  await page.getByRole('link',{name:'Back to top'}).click();
   await page.locator('#welcome-guest').click();
   await expect(page.locator('#feedback')).toBeVisible();
+  await expect(page.locator('.masthead')).toBeVisible();
 });
-test('welcome layout fits desktop and mobile in both themes',async({page})=>{
-  for(const width of [1920,390,320]){
+for(const width of [1920,390,320]){
+  test(`welcome layout fits ${width}px in both themes`,async({page})=>{
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.setViewportSize({width,height:1080});await page.goto('/');
     for(const theme of ['dusk','eclipse']){
-      await page.evaluate(theme=>{localStorage.setItem('theme',theme);location.reload();},theme);
-      await page.waitForLoadState();await expect(page.locator('#welcome')).toBeVisible();
+      await page.evaluate(theme=>localStorage.setItem('theme',theme),theme);
+      await page.reload({waitUntil:'domcontentloaded'});
+      await expect(page.locator('#welcome')).toBeVisible();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      await page.screenshot({path:`/tmp/dusk-welcome-${theme}-${width}.png`,fullPage:true,animations:'disabled'});
     }
-  }
-});
+  });
+}
 test('primary actions use accessible white text on the deeper orange',async({page})=>{
   await page.goto('/');
   for(const theme of ['dusk','eclipse']){
@@ -73,6 +79,28 @@ test('signed-out welcome never automatically opens release notes',async({page})=
 
 test.describe('live planet',()=>{
   test.use({reducedMotion:'no-preference'});
+  test('coalesces a burst of pointer moves into one layout read',async({page})=>{
+    await page.setViewportSize({width:1280,height:800});
+    await page.goto('/');
+    await expect(page.locator('.welcome-stage')).toHaveAttribute('data-rendered','true');
+    const reads=await page.locator('.welcome-stage .planet-visual').evaluate(async visual=>{
+      const original=visual.getBoundingClientRect;
+      let count=0;
+      visual.getBoundingClientRect=function(){ count++; return original.call(this); };
+      try {
+        for(let i=0;i<40;i++){
+          visual.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:800+i,clientY:300}));
+        }
+        const synchronous=count;
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        return [synchronous,count];
+      } finally {
+        delete visual.getBoundingClientRect;
+      }
+    });
+    expect(reads).toEqual([0,1]);
+  });
+
   test('the ready planet centres once and releases its canvas after guest entry',async({page})=>{
     await page.addInitScript(()=>{
       window.entryDraws=0;
@@ -92,10 +120,14 @@ test.describe('live planet',()=>{
     const stage=page.locator('.welcome-stage');
     await expect(stage).toHaveAttribute('data-rendered','true');
     const entry=page.locator('#library-entry');
-    // Sample during the click so software rendering cannot outlast the short overlay.
+    const sizeBefore=await stage.locator('canvas').evaluate(canvas=>[canvas.width,canvas.height]);
+    // Hold the short overlay while software WebGL gets a chance to poll the GPU.
     const entryStarted=await page.locator('#welcome-guest').evaluate(button=>{
-      button.click();
+      const schedule=window.setTimeout;
+      window.setTimeout=(callback,delay,...args)=>schedule(callback,delay===1100?60000:delay,...args);
+      try { button.click(); } finally { window.setTimeout=schedule; }
       const overlay=document.getElementById('library-entry');
+      for(const animation of overlay.getAnimations({subtree:true}))animation.pause();
       const artwork=overlay.querySelector('.planet-visual');
       const canvas=artwork?.querySelector('canvas');
       return !overlay.hidden && canvas?.clientWidth > artwork.clientWidth
@@ -104,6 +136,10 @@ test.describe('live planet',()=>{
     expect(entryStarted).toBe(true);
     await expect(page.locator('#library')).toBeVisible();
     await expect.poll(()=>page.evaluate(()=>window.entryDraws)).toBeGreaterThan(0);
+    expect(await entry.locator('canvas').evaluate(canvas=>[canvas.width,canvas.height])).toEqual(sizeBefore);
+    await entry.evaluate(overlay=>{
+      for(const animation of overlay.getAnimations({subtree:true}))animation.finish();
+    });
     await expect(entry).toBeHidden();
     await expect(page.locator('.planet-visual canvas')).toHaveCount(0);
     await page.locator('#refresh').click();
@@ -117,13 +153,12 @@ test.describe('live planet',()=>{
     await page.goto('/');
     await expect(page.locator('.welcome-stage')).toHaveAttribute('data-rendered','true');
     const entry=page.locator('#library-entry');
-    // Hold app timers so the normal deadline cannot finish the animation first.
-    const now=new Date();
-    await page.clock.install({time:now});
-    await page.clock.pauseAt(new Date(now.getTime()+100));
     const entryStarted=await page.locator('#welcome-guest').evaluate(button=>{
       const overlay=document.getElementById('library-entry');
-      button.click();
+      // Hold the handoff fallback without freezing the browser's media-query updates.
+      const schedule=window.setTimeout;
+      window.setTimeout=(callback,delay,...args)=>schedule(callback,delay===1100?60000:delay,...args);
+      try { button.click(); } finally { window.setTimeout=schedule; }
       for(const animation of overlay.getAnimations({subtree:true}))animation.pause();
       return !overlay.hidden;
     });

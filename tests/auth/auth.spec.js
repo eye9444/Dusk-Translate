@@ -26,7 +26,7 @@ test('email signup confirmation, login errors, login and logout',async({page})=>
     if(url.pathname.endsWith('/user'))return route.fulfill({json:user});
     return route.fulfill({json:{}});
   });
-  await page.goto('/');await page.locator('#account').click();await page.locator('#auth-switch').click();
+  await page.goto('/');await page.locator('#welcome-signin').click();await page.locator('#auth-switch').click();
   await page.locator('#email').fill(user.email);await page.locator('#password').fill('TestPassword123!');await page.locator('#terms-accept').check();await page.locator('#auth-submit').click();
   await expect(page.locator('#auth-message')).toContainText('confirm your account');
   await page.locator('#auth-switch').click();await page.locator('#password').fill('WrongPassword123');await page.locator('#auth-submit').click();
@@ -41,7 +41,7 @@ test('account creation requires policy consent',async({page})=>{
     if(new URL(route.request().url()).pathname.endsWith('/signup'))signupRequests++;
     return route.fulfill({json:{}});
   });
-  await page.goto('/');await page.locator('#account').click();await page.locator('#auth-switch').click();
+  await page.goto('/');await page.locator('#welcome-signin').click();await page.locator('#auth-switch').click();
   await expect(page.locator('#consent-row')).toBeVisible();
   await expect(page.locator('#terms-accept')).toHaveAttribute('required','');
   await page.locator('#email').fill('new-reader@example.test');await page.locator('#password').fill('TestPassword123!');await page.locator('#auth-submit').click();
@@ -60,7 +60,7 @@ test('signed-in readers see the creator letter and older feature notes',async({p
     if(path.endsWith('/user'))return route.fulfill({json:user});
     return route.fulfill({json:[]});
   });
-  await page.goto('/');await page.locator('#account').click();
+  await page.goto('/');await page.locator('#welcome-signin').click();
   await page.locator('#email').fill(user.email);await page.locator('#password').fill('TestPassword123!');
   await page.locator('#auth-submit').click();
   await expect(page.locator('#account')).toHaveText('Account');
@@ -89,7 +89,7 @@ test('forgot password gives neutral confirmation and same-origin redirect',async
   await page.route('https://dusk-test.supabase.co/**',async route=>{
     redirect=new URL(route.request().url()).searchParams.get('redirect_to');return route.fulfill({json:{}});
   });
-  await page.goto('/');await page.locator('#account').click();await page.locator('#forgot').click();await page.locator('#email').fill('reader@example.test');await page.locator('#auth-submit').click();
+  await page.goto('/');await page.locator('#welcome-signin').click();await page.locator('#forgot').click();await page.locator('#email').fill('reader@example.test');await page.locator('#auth-submit').click();
   await expect(page.locator('#auth-message')).toContainText('If that email has an account');
   expect(new URL(redirect).origin).toBe('http://127.0.0.1:4174');expect(new URL(redirect).pathname).toBe('/');
   await expect(page.locator('#google-option')).toBeHidden();
@@ -107,7 +107,7 @@ test('paid users can keep ruby and replacement images in a device-only project',
     if(url.pathname.includes('/rest/v1/projects'))return route.fulfill({json:[]});
     return route.fulfill({json:[]});
   });
-  await page.goto('/');await page.locator('#account').click();await page.locator('#email').fill(user.email);await page.locator('#password').fill('TestPassword123!');await page.locator('#auth-submit').click();
+  await page.goto('/');await page.locator('#welcome-signin').click();await page.locator('#email').fill(user.email);await page.locator('#password').fill('TestPassword123!');await page.locator('#auth-submit').click();
   const zip=new JSZip(),png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
   zip.file('mimetype','application/epub+zip');zip.file('META-INF/container.xml','<container><rootfiles><rootfile full-path="OEBPS/book.opf"/></rootfiles></container>');
   zip.file('OEBPS/book.opf','<package><manifest><item href="one.xhtml" media-type="application/xhtml+xml" id="one"/><item href="cover.png" media-type="image/png" id="cover"/></manifest><spine><itemref idref="one"/></spine></package>');
@@ -139,7 +139,7 @@ for(const mode of ['signin','signup'])test(`Google ${mode} exchanges an ID token
     if(url.pathname.includes('/rest/v1/projects'))return route.fulfill({json:[]});
     return route.fulfill({json:{}});
   });
-  await page.goto('/');await page.locator('#account').click();
+  await page.goto('/');await page.locator('#welcome-signin').click();
   if(mode==='signup'){await page.locator('#auth-switch').click();await page.locator('#terms-accept').check();}
   await page.getByRole('button',{name:'Continue with Google'}).click();
   await expect(page.locator('#account')).toHaveText('Account');
@@ -198,7 +198,7 @@ test('PKCE password recovery opens password update, not Google login',async({pag
     }
     return route.fulfill({json:{}});
   });
-  await page.goto('/');await page.locator('#account').click();await page.locator('#forgot').click();
+  await page.goto('/');await page.locator('#welcome-signin').click();await page.locator('#forgot').click();
   await page.locator('#email').fill(user.email);await page.locator('#auth-submit').click();
   await expect(page.locator('#auth-message')).toContainText('If that email has an account');
   resetURL.searchParams.set('code','recovery-code');await page.goto(resetURL.href);
@@ -213,8 +213,8 @@ test('account forms fit mobile in both themes',async({page},testInfo)=>{
   for(const theme of ['dusk','eclipse']){
     await page.evaluate(theme=>localStorage.setItem('theme',theme),theme);
     await page.reload();
-    await expect(page.locator('#theme')).toBeDisabled();
-    await page.locator('#account').click();
+    await expect(page.locator('.masthead')).toBeHidden();
+    await page.locator('#welcome-signin').click();
     await expect(page.locator('#google-auth')).toBeInViewport();
     await expect(page.locator('#auth-submit')).toBeInViewport();
     expect(await page.locator('#auth-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
@@ -225,7 +225,7 @@ test('account forms fit mobile in both themes',async({page},testInfo)=>{
 
 test('Google disabled on the backend reports the error without leaving the page',async({page,context})=>{
   await context.route('https://dusk-test.supabase.co/auth/v1/settings',route=>route.fulfill({json:{external:{google:false,email:true}}}));
-  await page.goto('/');await page.locator('#account').click();
+  await page.goto('/');await page.locator('#welcome-signin').click();
   const originalURL=page.url();
   await expect(page.locator('#auth-message')).toContainText('not enabled yet');
   await expect(page.locator('#auth-submit')).toBeEnabled();
