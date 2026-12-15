@@ -6,7 +6,9 @@ async function openEditor(page){
   await page.locator('#new-title').fill('Very long Japanese project title '.repeat(20));
   await page.locator('#new-file').setInputFiles({name:'book.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({chapters:[{id:'one',text:'こんにちは。'}]}))});
   await page.getByRole('button',{name:'Create project',exact:true}).click();
-  const editor=page.frameLocator('#editor');await expect(editor.locator('#src-txt')).not.toBeEmpty();return editor;
+  const editor=page.frameLocator('#editor');await expect(editor.locator('#src-txt')).not.toBeEmpty();
+  await editor.locator('#host-tools').click();await editor.locator('#host-mtl-toggle').click();
+  return editor;
 }
 test('OpenAI and Claude catalogs select their own models and stream translations',async({page})=>{
   const editor=await openEditor(page);
@@ -59,6 +61,8 @@ test('provider key and URL are remembered only after explicit opt-in',async({pag
   expect(stored).toMatchObject({key,url,provider:'custom'});expect(stored.expiresAt).toBeGreaterThan(Date.now());
   await page.reload();await page.locator('.project-card').first().click();
   await expect(editor.locator('#api-key')).toHaveValue(key);
+  await expect(editor.locator('.provider-disclosure')).toBeHidden();
+  await editor.locator('#host-tools').click();await editor.locator('#host-mtl-toggle').click();
   await editor.locator('.provider-disclosure summary').click();
   await editor.locator('#model-import').click();
   await expect(editor.locator('#provider-base-url')).toHaveValue(url);

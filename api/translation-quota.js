@@ -11,6 +11,12 @@ export default async function handler(request, response) {
     const user = await requireAuthenticatedUser(request);
     const body = typeof request.body === 'string' ? JSON.parse(request.body) : request.body || {};
     const admin = getSupabaseAdmin();
+    if (body.operation === 'reserve') {
+      const { data: policy, error: policyError } = await admin.from('project_mtl_policies')
+        .select('allowed').eq('project_id', body.projectId).maybeSingle();
+      if (policyError) throw policyError;
+      if (policy?.allowed === false) return response.status(403).json({ error: 'Machine translation is disabled for this project.' });
+    }
     const { data: superUser, error: superUserError } = await admin.from('super_users')
       .select('user_id').eq('user_id', user.id).maybeSingle();
     if (superUserError) throw superUserError;

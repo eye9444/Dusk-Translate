@@ -64,10 +64,14 @@ test('desktop model settings keep collaborator and action controls within the he
   await expect(editor.locator('.collaborator-avatar')).toHaveCount(2);
   await expect.poll(()=>editor.locator('.key-bar').evaluate(element=>getComputedStyle(element).flexWrap)).toBe('nowrap');
   await expect(editor.locator('.provider-feedback')).toBeHidden();
+  await editor.locator('#host-tools').click();
+  await editor.locator('#host-mtl-toggle').click();
   const model=await editor.locator('.provider-disclosure summary').boundingBox();
+  const status=await editor.locator('#host-save-status').boundingBox();
   const presence=await editor.locator('#collaborator-presence').boundingBox();
   const actions=await editor.locator('.host-header-actions').boundingBox();
   expect(presence.x+presence.width).toBeLessThanOrEqual(model.x+1);
+  expect(status.x+status.width).toBeLessThanOrEqual(presence.x+1);
   expect(model.x+model.width).toBeLessThanOrEqual(actions.x+1);
   await editor.locator('.provider-disclosure summary').click();
   await expect(editor.locator('.provider-feedback')).toBeVisible();

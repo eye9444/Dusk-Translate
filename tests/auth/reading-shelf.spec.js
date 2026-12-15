@@ -22,8 +22,9 @@ test('Reading tab groups saves by edition and displays EPUB cover art', async ({
   zip.file('META-INF/container.xml','<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>');
   zip.file('book.opf','<package><manifest><item id="cover" href="cover.webp" media-type="image/webp" properties="cover-image"/><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>');
   zip.file('cover.webp',await readFile('web/public/brand/dusk-planet-mobile.webp'));
-  zip.file('interior.webp',await readFile('web/public/brand/dusk-planet.webp'));
-  zip.file('one.xhtml','<html><body><h1>Chapter One</h1><p>A new chapter.</p><img src="interior.webp" alt="Interior artwork"/></body></html>');
+  const interior=await readFile('web/public/brand/dusk-planet.webp');
+  zip.file('interior.webp',interior);
+  zip.file('one.xhtml','<html><body><h1>Chapter One</h1><p>A new chapter.</p><img src="cover.webp" alt="Cover artwork"/><img src="interior.webp" alt="Interior artwork"/></body></html>');
   const epub=await zip.generateAsync({type:'nodebuffer'});
   await page.route('**/api/account-preferences',route=>route.fulfill({json:{lastSeenRelease:LATEST_RELEASE_ID}}));
   await page.route('https://dusk-test.supabase.co/**',async route=>{
@@ -53,6 +54,7 @@ test('Reading tab groups saves by edition and displays EPUB cover art', async ({
   await expect.poll(() => shelf.locator('.reading-book').nth(1).evaluate(card=>
     card.getBoundingClientRect().left)).toBeGreaterThan(neighbour + closed * .9);
   await expect(shelf.locator('.reading-interior-art img')).toBeVisible();
+  expect(await shelf.locator('.reading-interior-art img').evaluate(async img=>(await (await fetch(img.src)).blob()).size)).toBe(interior.length);
   await expect(shelf.getByText('2 new translated chapters.')).toBeVisible();
   await expect(shelf.getByRole('button',{name:'Continue reading'})).toBeVisible();
   await expect(shelf.getByRole('button',{name:'Go to bookmark'})).toBeVisible();

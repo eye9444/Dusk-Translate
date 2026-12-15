@@ -102,7 +102,7 @@ async function readerBlocks(markup, chapterPath, zip, state) {
           const data = await readEntry(entry, state, MAX_IMAGE_BYTES);
           state.images.set(path, URL.createObjectURL(new Blob([data], { type:imageMimeType(path) })));
         }
-        blocks.push({ type:'image', src:state.images.get(path), alt:cleanText(node.getAttribute('alt') || '') });
+        blocks.push({ type:'image', src:state.images.get(path), path, alt:cleanText(node.getAttribute('alt') || '') });
       }
       else if (node.getAttribute('alt')) buffer += `[${node.getAttribute('alt')}]`;
       return;

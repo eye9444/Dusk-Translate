@@ -12,6 +12,11 @@ async function backend(context,state){
     if(url.pathname.endsWith('/logout'))return route.fulfill({status:204});
     if(url.pathname.endsWith('/rpc/workflow_dashboard'))return route.fulfill({json:{config:{enabled:Boolean(state.workflowEnabled),lead_id:state.leadId||user.id,proofreader_enabled:true,qc_enabled:true},role:state.workflowEnabled?(state.reviewRoles?.[0]||'lead'):null,roles:state.workflowEnabled?(state.reviewRoles||['lead',...(state.assignedStages||['qc'])]):[],members:state.members||[],chapters:state.workflowChapter?[state.workflowChapter]:[]}});
     if(url.pathname.endsWith('/rpc/project_entitlements'))return route.fulfill({json:{tier:'advanced'}});
+    if(url.pathname.endsWith('/rpc/project_mtl_policy')){
+      const {new_allowed}=req.postDataJSON();
+      if(typeof new_allowed==='boolean')state.mtlAllowed=new_allowed;
+      return route.fulfill({json:{allowed:state.mtlAllowed!==false,canManage:true}});
+    }
     if(url.pathname.endsWith('/rpc/list_project_collaborators'))return route.fulfill({json:[]});
     if(url.pathname.endsWith('/rpc/workflow_chapter_revisions'))return route.fulfill({json:state.revisions||[{revision_number:1,to_stage:'lead',translation:'Earlier draft',base_mtl:'Machine reference for the original'}]});
     if(url.pathname.endsWith('/rpc/workflow_chapter_action')){
@@ -60,14 +65,21 @@ test('cloud saves original, translation, glossary and position across a fresh br
   await page.locator('#new-project').click();await page.locator('#new-title').fill('Cloud book');await page.locator('#new-file').setInputFiles({name:'cloud.txt',mimeType:'text/plain',buffer:Buffer.from(state.source)});await page.locator('#create-submit').click();
   const editor=page.frameLocator('#editor');await expect(editor.locator('#src-txt')).toContainText('Original test chapter');
   await editor.locator('#tl-out').fill('A saved cloud translation.');await editor.getByRole('button',{name:'Glossary',exact:true}).click();await editor.locator('#glossary').fill('name = Name');
+  await editor.locator('#host-tools').click();await editor.locator('#host-mtl-toggle').click();
   await editor.locator('.provider-disclosure summary').click();await editor.locator('#api-key').fill('DO_NOT_SAVE_THIS_PROVIDER_KEY');await expect(page.locator('#save-status')).toHaveText('Saved to your account');
   expect(state.uploaded).toBe(true);expect(JSON.stringify(state.row)).not.toContain('DO_NOT_SAVE');expect(state.row.snapshot.glossary).toBe('name = Name');
+  await page.locator('.spending-notice').getByRole('button',{name:'Cancel',exact:true}).click();
+  await editor.locator('#host-tools').click();await editor.locator('#host-mtl-project').click();
+  await expect(editor.locator('#btn-tl')).toBeHidden();
+  await expect(editor.locator('#tl-out')).toHaveText('A saved cloud translation.');
   const other=await browser.newContext({baseURL:'http://127.0.0.1:4174',reducedMotion:'reduce'});await backend(other,state);
   try{
     const second=await other.newPage();await second.goto('http://127.0.0.1:4174/');await signin(second);
     await second.locator('.project-card').first().click();
     await expect(second.frameLocator('#editor').locator('#tl-out')).toHaveText('A saved cloud translation.');
     await expect(second.frameLocator('#editor').locator('#api-key')).toHaveValue('');
+    await second.frameLocator('#editor').locator('#host-tools').click();
+    await expect(second.frameLocator('#editor').locator('#host-mtl-toggle')).toBeDisabled();
   }finally{await other.close();}
 });
 test('private reader uses saved translations while team review stays in progress',async({page,context},testInfo)=>{

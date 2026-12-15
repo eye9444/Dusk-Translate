@@ -158,6 +158,7 @@ export const remote = {
   async setReaderCommenting(projectId,enabled){must(await cloud.rpc('set_reader_commenting',{target_project:projectId,enabled}));},
   async setInstructions(projectId,instructions){must(await cloud.rpc('set_project_instructions',{target_project:projectId,instructions}));},
   async workflow(projectId){return must(await cloud.rpc('workflow_dashboard',{target_project:projectId}));},
+  async mtlPolicy(projectId,allowed=null){return must(await cloud.rpc('project_mtl_policy',{target_project:projectId,new_allowed:allowed}));},
   async configureWorkflow(projectId,enabled,proofreader,qc,lead=null){must(await cloud.rpc('configure_project_workflow',{target_project:projectId,workflow_enabled:enabled,proofreader_enabled:proofreader,qc_enabled:qc,new_lead:lead}));},
   async setWorkflowStages(projectId,userId,roles){must(await cloud.rpc('set_workflow_member_stages',{target_project:projectId,target_user:userId,new_stages:roles}));},
   async setWorkflowRole(projectId,userId,role){must(await cloud.rpc('set_workflow_member_role',{target_project:projectId,target_user:userId,new_role:role}));},
