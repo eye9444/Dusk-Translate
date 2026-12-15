@@ -66,6 +66,7 @@ test('quota meter distinguishes local work and shows completed, reserved, and re
 
 test('guest API spending notice can be canceled and has no account preference checkbox',async({page})=>{
   const editor=await editorWithLongText(page);
+  await editor.locator('#host-tools').click();await editor.locator('#host-mtl-toggle').click();
   await editor.locator('.provider-disclosure summary').click();await editor.locator('#api-key').fill('sk-or-test-not-a-real-key');
   const notice=page.locator('.spending-notice');
   await expect(notice).toBeVisible();
@@ -83,6 +84,8 @@ test('community tools open without legacy upgrade gates',async({page})=>{
   await expect(page.locator('#consistency-dialog')).toBeVisible();
   await page.locator('#consistency-dialog').getByRole('button',{name:'Close'}).click();
   await expect(editor.locator('#src-txt')).toContainText('Japanese source paragraph.');
+  await editor.locator('#host-tools').click();
+  await editor.locator('#host-mtl-toggle').click();
   await editor.locator('#host-tools').click();
   await editor.locator('#host-custom-prompt').click();
   await expect(page.locator('#prompt-dialog')).toBeVisible();
@@ -104,6 +107,7 @@ test('local translation waits for spending consent and keeps the provider key ou
   await editor.locator('#model-select').evaluate(node=>{
     node.replaceChildren(new Option('Test model','or|unit-test-model',true,true));node.dispatchEvent(new Event('change'));
   });
+  await editor.locator('#host-tools').click();await editor.locator('#host-mtl-toggle').click();
   await editor.locator('.provider-disclosure summary').click();await editor.locator('#api-key').fill(key);
   await expect(page.locator('.spending-notice')).toBeVisible();
   expect(calls).toBe(0);

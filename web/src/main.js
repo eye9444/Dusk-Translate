@@ -230,6 +230,22 @@ function openActiveEditorProject() {
   $('editor').contentWindow?.postMessage({type:'host:open',project:active}, location.origin);
   theme(localStorage.getItem('theme') || 'dusk');
   announceSave('Opening...');
+  void refreshMtlPolicy(active);
+}
+let mtlPolicyRequest = 0;
+async function refreshMtlPolicy(project, allowed=null) {
+  const request=++mtlPolicyRequest;
+  try {
+    const policy = isCloud(project) ? await remote.mtlPolicy(project.id,allowed) : {allowed:true,canManage:false};
+    if (active===project && request===mtlPolicyRequest) editorWorkflowMessage(project,{type:'host:mtl-policy',policy});
+    return policy;
+  } catch(error) {
+    if (active===project && request===mtlPolicyRequest) {
+      editorWorkflowMessage(project,{type:'host:mtl-policy'});
+      if (allowed!==null) announceSave(errorMessage(error));
+    }
+    return null;
+  }
 }
 function el(tag, className, value) { const n = document.createElement(tag); n.className = className; if (value !== undefined) n.textContent = value; return n; }
 function button(label, action) { const n = el('button','',label); n.addEventListener('click', action); return n; }
@@ -518,6 +534,8 @@ async function launchRequest(data) {
   const project = active;
   if (!project || data.projectId!==project.id) throw new Error('Project changed. Please retry.');
   if (data.action==='reserve') {
+    if (isCloud(project) && !(await refreshMtlPolicy(project))?.allowed) throw new Error('Machine translation is disabled or unavailable for this project.');
+    if (active!==project) throw new Error('Project changed. Please retry.');
     if (!await confirmSpending()) throw new Error('Translation canceled.');
     await currentEntitlements(project);
     if (!isCloud()) return {unlimited:true};
@@ -1849,6 +1867,11 @@ window.addEventListener('message', async e => {
     return;
   }
   if (e.data.type === 'editor:action') {
+    if (e.data.projectId===active.id && (e.data.action==='mtl-policy-read' || e.data.action==='mtl-policy-write')) {
+      const allowed=e.data.action==='mtl-policy-write' ? e.data.allowed : null;
+      if (allowed===null || typeof allowed==='boolean') void refreshMtlPolicy(active,allowed);
+      return;
+    }
     const gated={ruby:'rubyEdit',rubyUpgrade:'rubyEdit',removeRuby:'rubyEdit',updateRuby:'rubyEdit',exportSettings:'exportSelection',consistency:'consistency',consistencyReview:'consistency',customPrompt:'customPrompt',workflow:'workflow'};
     if(gated[e.data.action] && !await requireFeature(gated[e.data.action]))return;
     if (e.data.action === 'comments' && e.data.projectId === active.id) comments.open(e.data.selection);

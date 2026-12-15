@@ -61,12 +61,32 @@ async function editorAction(page,id) {
   await editor.locator(id).click();
 }
 async function openModelSettings(editor) {
+  if (await editor.locator('.provider-disclosure').isHidden()) {
+    await editor.locator('#host-tools').click();
+    await editor.locator('#host-mtl-toggle').click();
+  }
   const summary=editor.locator('.provider-disclosure summary');
   if (!await editor.locator('#api-key').isVisible()) await summary.click();
 }
 async function leave(page) {await editorAction(page,'#host-library');await expect(page.locator('#library')).toBeVisible();await expect(page).toHaveURL(/\/home$/);}
+test('machine translation is opt-in and manual editing stays available',async({page})=>{
+  await create(page,'Manual translation');
+  const editor=page.frameLocator('#editor');
+  await expect(editor.locator('#btn-tl')).toBeHidden();
+  await expect(editor.locator('.provider-disclosure')).toBeHidden();
+  await editor.locator('#tl-out').fill('My manual draft.');
+  await editorAction(page,'#host-mtl-toggle');
+  await expect(editor.locator('#btn-tl')).toBeVisible();
+  await expect(editor.locator('.provider-disclosure')).toBeVisible();
+  await editorAction(page,'#host-mtl-toggle');
+  await expect(editor.locator('#btn-tl')).toBeHidden();
+  await expect(editor.locator('#tl-out')).toHaveText('My manual draft.');
+});
 test('community guests can save a custom prompt without a paid account',async({page})=>{
   await create(page,'Community prompts');
+  const editor=page.frameLocator('#editor');
+  await editor.locator('#host-tools').click();
+  await editor.locator('#host-mtl-toggle').click();
   await editorAction(page,'#host-custom-prompt');
   await expect(page.locator('#prompt-dialog')).toBeVisible();
   await page.locator('[name="prompt-scope"][value="personal"]').check();
@@ -452,7 +472,7 @@ test('mobile editor collapses controls and gives source and translation equal sc
   await expect(editor.locator('#src-txt')).toHaveCSS('overflow-y','auto');await expect(editor.locator('#tl-out')).toHaveCSS('overflow-y','auto');
   await editor.locator('#tl-out').focus();await expect(editor.locator('#tl-out')).toHaveCSS('outline-style','none');await expect(editor.locator('.pane:not(.pane-left)')).not.toHaveCSS('box-shadow','none');
   await editor.locator('#host-tools').click();await expect(editor.locator('#host-dictionary')).toBeVisible();await expect(editor.locator('#host-find-replace')).toBeVisible();await expect(editor.locator('#host-consistency')).toBeVisible();await editor.locator('#host-dictionary').click();await expect(page.locator('#dictionary-dialog')).toBeVisible();await page.getByRole('button',{name:'Close Japanese lookup'}).click();
-  await editor.locator('.provider-disclosure summary').click();await expect(editor.locator('.api-key-guide')).toBeVisible();await expect(editor.locator('.api-key-guide')).toHaveAttribute('target','_blank');
+  await openModelSettings(editor);await expect(editor.locator('.api-key-guide')).toBeVisible();await expect(editor.locator('.api-key-guide')).toHaveAttribute('target','_blank');
   const provider=await editor.locator('.provider-disclosure .mobile-disclosure-content').boundingBox(),keyField=await editor.locator('.provider-key-field').boundingBox(),modelField=await editor.locator('.provider-model-field').boundingBox();
   expect(modelField.y).toBeGreaterThan(keyField.y+keyField.height);expect(keyField.width).toBeLessThanOrEqual(provider.width);expect(modelField.width).toBeLessThanOrEqual(provider.width);
   await editor.locator('.provider-disclosure summary').click();
@@ -481,6 +501,7 @@ test('desktop model settings keep the key tucked away and align the form',async(
 });
 test('translation actions stay visible while the editor pane scrolls',async({page},testInfo)=>{
   await page.setViewportSize({width:1600,height:900});await create(page,'Sticky translation tools');const editor=page.frameLocator('#editor');
+  await editorAction(page,'#host-mtl-toggle');
   const pane=editor.locator('.pane:not(.pane-left)'),label=pane.locator('.pane-lbl'),text=editor.locator('#tl-out');
   await editor.locator('#tl-out').evaluate(element=>{element.textContent='A translated paragraph.\n\n'.repeat(48);});
   await editor.locator('#host-menu').hover();

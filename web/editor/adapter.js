@@ -62,6 +62,11 @@ function setEntitlements(rights = {tier:'free',capabilities:{}}) {
 }
 const send = (type, extra = {}) => parent.postMessage({ type, projectId, ...extra }, location.origin);
 let spellcheckEnabled = true;
+let mtlEnabled = false, mtlAllowed = false, mtlCanManage = false;
+const machineTranslationAvailable = () => canEdit && mtlAllowed && mtlEnabled;
+setInterval(()=>{
+  if (cloudProject && projectId && mtlEnabled && !document.hidden) send('editor:action',{action:'mtl-policy-read'});
+},15000);
 function setAccess(role = 'owner') {
   canEdit = role !== 'viewer';
   document.body.classList.toggle('view-only', !canEdit);
@@ -72,7 +77,7 @@ function setAccess(role = 'owner') {
   });
   const status = document.getElementById('key-status');
   if (!canEdit) { status.textContent = 'Viewer access - read only'; status.className = 'key-status'; }
-  providerDisclosure.details.hidden = !canEdit;
+  renderMtlControls();
   workflowAction.hidden = !canEdit || !cloudProject;
   updateProviderSummary();
   renderChapterActions();
@@ -287,8 +292,24 @@ function makePopoverButton(id, label, panel) {
   return trigger;
 }
 const dictionaryButton=makePopoverButton('host-tools','Tools',toolMenu);
+const mtlToggle = localMenuAction('host-mtl-toggle','Enable machine translation',()=>{
+  if (!canEdit || !mtlAllowed) return;
+  mtlEnabled = !mtlEnabled;
+  if (!mtlEnabled && busy) abortTranslation();
+  renderMtlControls();
+});
+const mtlProjectToggle = localMenuAction('host-mtl-project','Disable machine translation for project',()=>{
+  if (!mtlCanManage) return;
+  mtlProjectToggle.disabled = true;
+  send('editor:action',{action:'mtl-policy-write',allowed:!mtlAllowed});
+});
+mtlProjectToggle.hidden=true;
+toolMenu.prepend(mtlToggle,mtlProjectToggle);
+dictionaryButton.addEventListener('click',()=>{
+  if (cloudProject && !toolMenu.hidden) send('editor:action',{action:'mtl-policy-read'});
+});
 toolsWrap.append(dictionaryButton,toolMenu);
-headerActions.append(saveStatus, toolsWrap);
+headerActions.append(toolsWrap);
 navigationMenu.append(navigationAction('host-feedback','Feedback','feedback'));
 if (themeButton) {
   const themeAction = document.createElement('button');
@@ -307,7 +328,7 @@ if (glossaryButton) {
 const setupAndTools = document.createElement('div');
 setupAndTools.className = 'workspace-header-controls';
 setupAndTools.append(providerDisclosure.details, headerActions);
-keyBar.append(setupAndTools);
+keyBar.append(saveStatus,setupAndTools);
 
 // Search results stay navigable after the host's review dialog is dismissed.
 const translationActions = document.querySelector('.pane:not(.pane-left) .pane-lbl .acts');
@@ -628,8 +649,9 @@ function renderChapterActions() {
   const lastChapter = (novel?.chapters?.length || 0) - 1;
   previousChapter.disabled = !chapterId || cur===0;
   nextChapter.disabled = !chapterId || cur>=lastChapter;
-  translateButton.hidden = !canEdit || busy;
-  const retryAvailable = canEdit && chapterId && (failedTranslations.has(chapterId) || translations[chapterId]?.endsWith('…PARTIAL'));
+  translateButton.hidden = !machineTranslationAvailable() || busy;
+  retryButton.hidden = !machineTranslationAvailable();
+  const retryAvailable = machineTranslationAvailable() && chapterId && (failedTranslations.has(chapterId) || translations[chapterId]?.endsWith('…PARTIAL'));
   const retryContainer = retryAvailable ? translationActions : translationPanel;
   if (retryButton.parentElement !== retryContainer) {
     const hadFocus = document.activeElement === retryButton;
@@ -637,6 +659,20 @@ function renderChapterActions() {
     if (hadFocus && !retryAvailable) translationMore.focus();
   }
   translationMore.hidden=!canEdit;
+}
+
+function renderMtlControls() {
+  const enabled = machineTranslationAvailable();
+  providerDisclosure.details.hidden = !enabled;
+  if (!enabled) providerDisclosure.details.open = false;
+  document.getElementById('host-custom-prompt').hidden = !enabled;
+  mtlToggle.hidden = !canEdit;
+  mtlToggle.disabled = !mtlAllowed;
+  mtlToggle.textContent = !mtlAllowed ? 'Machine translation unavailable' : mtlEnabled ? 'Disable machine translation' : 'Enable machine translation';
+  mtlProjectToggle.hidden = !mtlCanManage;
+  mtlProjectToggle.disabled = false;
+  mtlProjectToggle.textContent = mtlAllowed ? 'Disable machine translation for project' : 'Allow machine translation for project';
+  renderChapterActions();
 }
 
 const selectedChapters = new Set();
@@ -743,7 +779,7 @@ importTXT = async function(e) {
 const originalMark = updateMark;
 updateMark = function(i,text) { if (!text?.trim()) { const mark=document.getElementById('ck'+i); if(mark){mark.textContent='';mark.className='';} return; } originalMark(i,text); };
 const originalRetry = retryTranslation;
-retryTranslation = function() { if (canEdit && !busy && isReady()) originalRetry(); };
+retryTranslation = function() { if (machineTranslationAvailable() && !busy && isReady()) originalRetry(); };
 const originalTranslate = translateCurrent;
 const launchRequests = new Map();
 function requestLaunch(action, values={}) {
@@ -777,7 +813,7 @@ translateOpenRouter=async function(...args){await checkTranslationLease();return
 const originalAIStudio=translateAIStudio;
 translateAIStudio=async function(...args){await checkTranslationLease();return originalAIStudio(...args);};
 translateCurrent = async function(options) {
-  if (!canEdit || busy || preparingTranslation || !novel?.chapters?.[cur] || !isReady()) return;
+  if (!machineTranslationAvailable() || busy || preparingTranslation || !novel?.chapters?.[cur] || !isReady()) return;
   preparingTranslation=true;
   const chapterId=novel.chapters[cur].id;
   failedTranslations.delete(chapterId);
@@ -788,6 +824,7 @@ translateCurrent = async function(options) {
     emit(true);
     const reservation=await requestLaunch('reserve',{attemptId,chapterId});
     activeAttempt={attemptId,chapterId,unlimited:reservation.unlimited};
+    if (!machineTranslationAvailable()) throw new Error('Machine translation is no longer enabled.');
     if(!reservation.unlimited)heartbeat=setInterval(()=>checkTranslationLease().catch(error=>setStatus(error.message)),60000);
     const promise = originalTranslate(options);emit();completed=await promise===true;
     if(completed)document.dispatchEvent(new CustomEvent('dusk:machine-translation',{
@@ -881,6 +918,13 @@ window.addEventListener('message', async e => {
   if (e.origin !== location.origin || e.source !== parent) return;
   if(e.data.type==='host:quota' && e.data.projectId===projectId){quotaMeterState=e.data.quota;renderQuotaMeter();return;}
   if(e.data.type==='host:entitlements' && e.data.projectId===projectId){setEntitlements(e.data.entitlements);return;}
+  if(e.data.type==='host:mtl-policy' && e.data.projectId===projectId){
+    mtlAllowed=e.data.policy?.allowed===true;
+    mtlCanManage=e.data.policy?.canManage===true;
+    if (!mtlAllowed && busy) abortTranslation();
+    renderMtlControls();
+    return;
+  }
   if (e.data.type === 'host:flush') { emit(true); send('editor:flushed'); return; }
   if (e.data.type === 'host:theme') { document.body.classList.toggle('eclipse', e.data.theme === 'eclipse'); return; }
   if (e.data.type === 'host:status') { saveStatus.textContent=e.data.message || ''; return; }
@@ -966,7 +1010,7 @@ window.addEventListener('message', async e => {
   projectId = e.data.project.id;
   try {
     const p = e.data.project;
-    cloudProject=p.storage!=='local' && p.owner!=='guest';setEntitlements(p.entitlements);
+    cloudProject=p.storage!=='local' && p.owner!=='guest';mtlAllowed=!cloudProject;setEntitlements(p.entitlements);
     setAccess(p.accessRole);
     projectTitle.textContent = p.title;
     projectTitle.title = p.title;
@@ -1010,5 +1054,6 @@ window.addEventListener('pagehide', () => { clearInterval(projectOpenPing); emit
 // Keep requesting the project until the parent acknowledges it. This covers a
 // direct editor-route reload while the host is still restoring authentication.
 const requestProject = () => { if (!projectId) send('editor:ready'); };
+renderMtlControls();
 requestProject();
 projectOpenPing = setInterval(requestProject, 5000);

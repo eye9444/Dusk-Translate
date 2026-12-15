@@ -30,6 +30,8 @@ for(const size of sizes){
     await page.locator('#create-submit').click();
     const frame=page.frameLocator('#editor');
     await expect(frame.locator('#src-txt')).toContainText('Source paragraph.');
+    await frame.locator('#host-tools').click();
+    await frame.locator('#host-mtl-toggle').click();
     await frame.locator('.provider-disclosure summary').click();
     for(const id of ['#api-key','#model-select','#model-import']){
       await inside(frame.locator(id));
