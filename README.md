@@ -1,6 +1,6 @@
 # DuskTranslate
 
-https://github.com/user-attachments/assets/a7767a04-cba5-44b0-af78-2676d0fa3849
+https://github.com/user-attachments/assets/d61e7b04-ff90-48e8-8794-7efdf407ef67
 
 <p align="center"><strong>Your novel translation suite for MTL, editing, review, and EPUB export.</strong></p>
 
