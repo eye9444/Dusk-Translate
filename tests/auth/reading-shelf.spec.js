@@ -43,6 +43,8 @@ test('Reading tab groups saves by edition and displays EPUB cover art', async ({
   await page.getByRole('button',{name:'Reading',exact:true}).click();
   await expect(page.locator('#nav-reading')).toHaveAttribute('aria-current','page');
   const shelf=page.locator('#reading-shelf');
+  await expect(shelf.getByRole('heading',{name:'Reading',exact:true})).toBeVisible();
+  await expect(shelf.getByText('YOUR BOOKSHELF',{exact:true})).toHaveCount(0);
   await expect(shelf.locator('.reading-book')).toHaveCount(2);
   await expect(shelf.locator('.reading-book-leaf img')).toHaveCount(2);
   await expect(shelf.getByRole('button',{name:'Continue reading'})).toBeHidden();
@@ -60,6 +62,7 @@ test('Reading tab groups saves by edition and displays EPUB cover art', async ({
   await expect(shelf.getByRole('button',{name:'Go to bookmark'})).toBeVisible();
   const dismiss=page.getByRole('button',{name:'Dismiss donation reminder'});
   if(await dismiss.isVisible())await dismiss.click();
+  if(process.env.CHRISTMAS_SCREENSHOTS)await page.screenshot({path:process.env.CHRISTMAS_SCREENSHOTS+'/DuskTranslate Reading Header.png'});
   await shelf.locator('.reading-volume').first().hover();
   if(process.env.READING_SHELF_SCREENSHOTS)await page.screenshot({path:'/tmp/dusk-reading-shelf-desktop.png',animations:'disabled'});
   await page.locator('#reading-shelf-title').hover();

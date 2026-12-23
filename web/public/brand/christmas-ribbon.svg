@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 38" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="satin" x2="0" y2="1">
+      <stop stop-color="#8b1f2c"/><stop offset=".4" stop-color="#f76954"/><stop offset=".56" stop-color="#d73935"/><stop offset="1" stop-color="#781520"/>
+    </linearGradient>
+    <pattern id="stripe" width="56" height="38" patternUnits="userSpaceOnUse">
+      <path d="M-14 38 22 0h15L1 38Zm56 0L78 0h15L57 38Z" fill="#fff5e7"/>
+    </pattern>
+  </defs>
+  <path d="M0 8C174-8 258 16 384 20S514 17 600 12C700 26 767 23 866 14S1068 1 1200 13V28C1053 14 980 19 872 28S703 39 600 27C505 32 474 39 382 34S159 9 0 23Z" fill="url(#satin)" stroke="#b55047"/>
+  <path d="M0 8C174-8 258 16 384 20S514 17 600 12C700 26 767 23 866 14S1068 1 1200 13V28C1053 14 980 19 872 28S703 39 600 27C505 32 474 39 382 34S159 9 0 23Z" fill="url(#stripe)"/>
+  <path d="M0 10C174-6 258 18 384 22S514 19 600 14C700 28 767 25 866 16S1068 3 1200 15M0 21C159 7 290 26 382 32S505 30 600 25C703 37 764 35 872 26S1053 12 1200 26" fill="none" stroke="#ffbe7e" stroke-opacity=".8" stroke-width=".85"/>
+</svg>

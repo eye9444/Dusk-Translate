@@ -1,0 +1,27 @@
+<svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 284 400">
+  <defs>
+    <radialGradient id="light">
+      <stop stop-color="#fff1ce" stop-opacity=".84"/>
+      <stop offset=".27" stop-color="#f7c486" stop-opacity=".46"/>
+      <stop offset="1" stop-color="#d8884e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <style>
+    .light { opacity: .4 }
+    @media (prefers-reduced-motion: no-preference) {
+      svg:not(:target) .light { animation: brighten var(--period) ease-in-out var(--offset) infinite }
+    }
+    @keyframes brighten { 0%, 100% { opacity: .1 } 43% { opacity: 1 } }
+  </style>
+  <g fill="url(#light)">
+    <circle class="light" cx="146" cy="35" r="26" style="--period:4.1s;--offset:-2s"/>
+    <circle class="light" cx="173" cy="90" r="16" style="--period:3s;--offset:-.3s"/>
+    <circle class="light" cx="100" cy="148" r="19" style="--period:4.3s;--offset:-1.8s"/>
+    <circle class="light" cx="196" cy="153" r="19" style="--period:2.8s;--offset:-.8s"/>
+    <circle class="light" cx="160" cy="170" r="16" style="--period:3.6s;--offset:-2.4s"/>
+    <circle class="light" cx="71" cy="208" r="18" style="--period:4s;--offset:-1.2s"/>
+    <circle class="light" cx="147" cy="235" r="17" style="--period:3.2s;--offset:-1.1s"/>
+    <circle class="light" cx="223" cy="240" r="18" style="--period:2.7s;--offset:-1.5s"/>
+    <circle class="light" cx="86" cy="268" r="18" style="--period:4.6s;--offset:-2.1s"/>
+  </g>
+</svg>

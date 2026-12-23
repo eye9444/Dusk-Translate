@@ -1,5 +1,10 @@
 // Announcements use the creator's final wording when supplied.
 export const RELEASES=Object.freeze([
+  Object.freeze({id:'2026-12-24-christmas',date:'2026-12-24',title:'Merry Christmas, everybody! 🎄🎁',showOnStartup:true,paragraphs:Object.freeze([
+    'Hey guys! Been a short while. It’s been a bit hard to find the motivation to work lately, but it was my birthday, so while I had the energy I decided to theme the site a bit for Christmas.',
+    'Despite everything, it’s still me. I’m just trying to look forward and keep working. I hope you’re all doing alright and get to enjoy a wonderful Christmas.',
+    'Merry Christmas once again, and keep up the good work. 🧡',
+  ])}),
   Object.freeze({id:'2026-12-11-v250',date:'2026-12-11',title:'v2.5.0 Teams Workflow and Bookshelf',paragraphs:Object.freeze([
     "Hey everyone, I did say this was gonna be a shadow drop, but then I realised I'd forgotten to polish and push the Reading Library and the follow button on public reading links. I also hadn't updated the version in a while coz I forgor, but here I am.",
     "I'm jumping to 2.5.0 to catch up with the features I've worked on over the past month and a half. I'll keep the version numbers up to date from here.",
@@ -70,6 +75,8 @@ export const RELEASES=Object.freeze([
   ])}),
 ]);
 export const LATEST_RELEASE_ID=RELEASES[0].id;
+export const STARTUP_RELEASE_ID=RELEASES[0].showOnStartup?LATEST_RELEASE_ID:null;
+export const STARTUP_RELEASE_KEY='dusk-seen-startup-release';
 
 // Retired cosmetic notices already included the feature history below them.
 const RETIRED_NOTICE_FEATURES=Object.freeze({

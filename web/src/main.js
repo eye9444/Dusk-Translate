@@ -18,6 +18,7 @@ import './reader.css';
 import './responsive.css';
 import './landing-library.css';
 import './reading-shelf.css';
+import './christmas.css';
 import './editor-tools.css';
 import { createPricingPage } from './pricing.js';
 import { cloud, local, remote, googleAvailable, authStorage } from './store.js';
@@ -25,7 +26,7 @@ import { renderGoogleCredentialButton } from './google-identity.js';
 import { validateFile, cleanSnapshot, progress } from './model.js';
 import { detectEpubLanguage, emptyWebNovel, parseSourceFile } from './source-import.js';
 import { LANGUAGES, TRANSLATION_TARGETS, languageName, normalizeLanguagePair } from './languages.js';
-import { LATEST_RELEASE_ID, RELEASES, hasSeenLatestRelease } from './releases.js';
+import { LATEST_RELEASE_ID, RELEASES, STARTUP_RELEASE_ID, STARTUP_RELEASE_KEY, hasSeenLatestRelease } from './releases.js';
 import { buildTranslatedEpub, buildWebNovelEpub, readEpub, snapshotReaderBook } from './epub-reader.js';
 import { availableTranslationIds, newTranslationIds } from './reading-updates.js';
 import { startProjectPresence } from './presence.js';
@@ -773,19 +774,22 @@ $('whats-new').onclick=()=>showWhatsNew(false);
 let releaseNoticeCheckedFor='';
 let releaseNoticeScheduledFor='';
 let releaseNoticeLastInteraction=Date.now();
+let startupNoticeReady=false, startupNoticeShown=false;
 document.addEventListener('pointerdown',()=>{releaseNoticeLastInteraction=Date.now();},{passive:true});
 document.addEventListener('keydown',()=>{releaseNoticeLastInteraction=Date.now();},{passive:true});
 async function showWhatsNew(automatic=false){
-  if(!user)return;
+  if($('whats-new-dialog').open)return;
   const list=$('release-list');list.replaceChildren();
   for(const release of RELEASES){
     const article=el('article','release-note');
     article.append(el('p','eyebrow',release.date),el('h3','',release.title));
     for(const paragraph of release.paragraphs||[])article.append(el('p','release-letter',paragraph));
     if(release.signature&&!release.closing)article.append(el('p','release-signature',release.signature));
-    const ul=document.createElement('ul');
-    for(const item of release.items)ul.append(el('li','',item));
-    article.append(ul);
+    if(release.items?.length){
+      const ul=document.createElement('ul');
+      for(const item of release.items)ul.append(el('li','',item));
+      article.append(ul);
+    }
     if(release.closing){
       article.append(el('p','release-letter',release.closing));
       if(release.signature)article.append(el('p','release-signature',release.signature));
@@ -793,16 +797,29 @@ async function showWhatsNew(automatic=false){
     list.append(article);
   }
   $('whats-new-dialog').showModal();
-  if(!automatic)return;
+  if(!automatic||!user)return;
   try{await billingRequest('/api/account-preferences','PUT',{lastSeenRelease:LATEST_RELEASE_ID});}catch(error){$('whats-new-error').textContent=errorMessage(error);}
 }
+function maybeShowStartupRelease(){
+  if(!STARTUP_RELEASE_ID||!startupNoticeReady||startupNoticeShown||document.querySelector('dialog[open]'))return;
+  try{if(localStorage.getItem(STARTUP_RELEASE_KEY)===STARTUP_RELEASE_ID)return;}catch{}
+  startupNoticeShown=true;
+  void showWhatsNew();
+  try{localStorage.setItem(STARTUP_RELEASE_KEY,STARTUP_RELEASE_ID);}catch{}
+  if(user)void billingRequest('/api/account-preferences','PUT',{lastSeenRelease:STARTUP_RELEASE_ID}).catch(()=>{});
+}
+document.addEventListener('close',event=>{
+  if(event.target.tagName!=='DIALOG')return;
+  maybeShowStartupRelease();
+  if(event.target===$('whats-new-dialog')&&currentRoute()==='/home')maybeOfferLanguageSetup();
+},true);
 async function maybeShowWhatsNew(){
   if(!user||active||document.querySelector('dialog[open]')||Date.now()-releaseNoticeLastInteraction<5000)return;
   const identity=user.id;if(releaseNoticeCheckedFor===identity)return;releaseNoticeCheckedFor=identity;
   try{const seen=(await billingRequest('/api/account-preferences')).lastSeenRelease;if(user?.id===identity&&!hasSeenLatestRelease(seen)&&!active&&!document.querySelector('dialog[open]'))await showWhatsNew(true);}catch{}
 }
 function scheduleWhatsNew(){
-  if(!user)return;
+  if(!user||STARTUP_RELEASE_ID)return;
   const identity=user.id;
   if(releaseNoticeScheduledFor===identity)return;
   releaseNoticeScheduledFor=identity;
@@ -911,7 +928,6 @@ async function refresh() {
   $('account').textContent = user ? 'Account' : 'Sign in';
   $('feedback').hidden = Boolean(active) || showingPricing || showingSubscriptionWelcome || (!user && !guestMode);
   $('whats-new').hidden=!user;
-  if(!user)$('whats-new-dialog').close();
   $('feedback-inbox').hidden=true;
   feedbackAdmin=false;
   if(user){const feedbackUserId=user.id;remote.feedbackAdmin().then(isAdmin=>{if(user?.id!==feedbackUserId)return;feedbackAdmin=Boolean(isAdmin);$('feedback-inbox').hidden=!feedbackAdmin;void refreshTicketBadge();}).catch(()=>{});}
@@ -924,6 +940,7 @@ async function refresh() {
   $('subscription-welcome').hidden=!showingSubscriptionWelcome;
   $('library').hidden=showingPricing||showingSubscriptionWelcome||Boolean(active)||(!user&&!guestMode);
   donations.update(false);
+  maybeShowStartupRelease();
   if(showingPricing){await pricingPage.show();return;}
   pricingPage.hide();
   if(showingSubscriptionWelcome){confirmProvisioning();return;}
@@ -2595,7 +2612,6 @@ if(cloud){
       $('workflow-dialog').close();
       for(const id of ['workflow-members','workflow-stages','workflow-queue'])$(id).replaceChildren();
       document.querySelector('#editor-preferences-dialog')?.close();
-      $('whats-new-dialog').close();
       $('feedback-inbox-dialog').close();$('feedback-inbox-list').replaceChildren();$('feedback-dialog').close();
       releaseNoticeCheckedFor='';releaseNoticeScheduledFor='';
       comments.stop();
@@ -2621,6 +2637,7 @@ if(isAuthReturn){
   if(fields.some(key=>authReturn.hash.includes(key+'=')))clean.hash=fragment.toString();
   history.replaceState(history.state,'',clean);
 }
+startupNoticeReady=!isAuthReturn;
 await refresh();
 async function restoreRoute() {
   const route = currentRoute(), parameters = new URLSearchParams(location.search), projectId = parameters.get('project'), sharedToken = parameters.get('share');
@@ -2650,3 +2667,5 @@ window.addEventListener('popstate', async () => {
 });
 await restoreRoute();
 if(authError){showAuth();$('auth-message').textContent=authError;}
+startupNoticeReady=true;
+maybeShowStartupRelease();
