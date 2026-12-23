@@ -29,13 +29,13 @@ async function login(page){
   await page.goto('/');await page.locator('#welcome-signin').click();await page.locator('#email').fill(baseUser.email);
   await page.locator('#password').fill('TestPassword123!');await page.locator('#auth-submit').click();await expect(page.locator('#account')).toHaveText('Account');
 }
-test('account language choice survives an entirely new browser context',async({page,context,browser,baseURL})=>{
+test('account language choice survives an entirely new browser context',async({page,context,browser,baseURL,storageState})=>{
   const state={user:{...baseUser,user_metadata:{}},saves:0};await backend(context,state);await login(page);
   await page.locator('#account').click();await page.getByRole('button',{name:'Editor preferences',exact:true}).click();
   const dialog=page.locator('#editor-preferences-dialog');await dialog.getByLabel('Default translation pair').selectOption('en|zh-Hans');
   await dialog.getByRole('button',{name:'Save preferences'}).click();await expect(dialog).toHaveCount(0);
   expect(state.user.user_metadata.translation_language_pair).toEqual({sourceLanguage:'en',targetLanguage:'zh-Hans'});
-  const fresh=await browser.newContext({baseURL});
+  const fresh=await browser.newContext({baseURL,storageState});
   try{
     await backend(fresh,state);const other=await fresh.newPage();await login(other);await other.locator('#new-project').click();
     await expect(other.locator('#new-source-language')).toHaveValue('en');await expect(other.locator('#new-target-language')).toHaveValue('zh-Hans');

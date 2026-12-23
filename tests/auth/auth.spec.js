@@ -67,11 +67,11 @@ test('signed-in readers see the creator letter and older feature notes',async({p
   await page.locator('#whats-new').click();
   const dialog=page.locator('#whats-new-dialog');
   await expect(dialog).toBeVisible();
-  const latest=dialog.locator('article').first();
-  await expect(latest.getByRole('heading')).toHaveText('v2.5.0 Teams Workflow and Bookshelf');
-  await expect(latest.locator('li')).toHaveCount(3);
-  await expect(latest.locator('.release-letter').first()).toContainText('shadow drop');
-  await expect(latest.locator('.release-signature')).toHaveCount(0);
+  await expect(dialog.locator('article').first().getByRole('heading')).toHaveText(/Merry Christmas, everybody!/);
+  const featureRelease=dialog.locator('article').filter({has:page.getByRole('heading',{name:'v2.5.0 Teams Workflow and Bookshelf',exact:true})});
+  await expect(featureRelease.locator('li')).toHaveCount(3);
+  await expect(featureRelease.locator('.release-letter').first()).toContainText('shadow drop');
+  await expect(featureRelease.locator('.release-signature')).toHaveCount(0);
   await expect(dialog.locator('article').filter({has:page.getByRole('heading',{name:'Local notes, clearer errors, and some housekeeping'})}).locator('.release-signature')).toHaveText('Eye, creator of DuskTranslate');
   const earlierUiLetter=dialog.locator('article').filter({has:page.getByRole('heading',{name:'Got dumped by my gf, so I dumped the old UI too',exact:true})});
   await expect(earlierUiLetter.locator('.release-letter').last()).toContainText('shadow drop');

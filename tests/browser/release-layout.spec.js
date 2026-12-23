@@ -1,5 +1,22 @@
 import {test,expect} from '@playwright/test';
+import { STARTUP_RELEASE_ID, STARTUP_RELEASE_KEY } from '../../web/src/releases.js';
 test.use({launchOptions:{ignoreDefaultArgs:['--hide-scrollbars']}});
+test.describe('first visit after the update',()=>{
+  test.use({storageState:{cookies:[],origins:[]}});
+  for(const path of ['/','/reader?share=12345678-1234-4234-8234-123456789abc'])test(`signed-out visitors see the greeting once from ${path}`,async({page})=>{
+    await page.goto(path);
+    const dialog=page.locator('#whats-new-dialog');
+    await expect(dialog.getByRole('heading',{name:/Merry Christmas, everybody!/})).toBeVisible({timeout:5000});
+    expect(await page.evaluate(key=>localStorage.getItem(key),STARTUP_RELEASE_KEY)).toBe(STARTUP_RELEASE_ID);
+    if(process.env.CHRISTMAS_SCREENSHOTS&&path==='/'){
+      await page.screenshot({path:process.env.CHRISTMAS_SCREENSHOTS+'/DuskTranslate Christmas First Visit.png'});
+    }
+    await dialog.getByRole('button',{name:"Close What's New"}).click();
+    await page.reload();
+    await expect(path==='/'?page.locator('#welcome'):page.locator('#reader')).toBeVisible();
+    await expect(dialog).toBeHidden();
+  });
+});
 test('popup motion respects reduced motion and closes immediately',async({page})=>{
   await page.goto('/');
   await page.emulateMedia({reducedMotion:'no-preference'});

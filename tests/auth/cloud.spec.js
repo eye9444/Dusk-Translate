@@ -60,7 +60,7 @@ async function signin(page,remember=true){
   await page.goto('/');await page.locator('#welcome-signin').click();await page.locator('#email').fill(user.email);await page.locator('#password').fill('TestPassword123!');
   await page.locator('#remember-me').setChecked(remember);await page.locator('#auth-submit').click();await expect(page.locator('#account')).toHaveText('Account');
 }
-test('cloud saves original, translation, glossary and position across a fresh browser',async({page,context,browser})=>{
+test('cloud saves original, translation, glossary and position across a fresh browser',async({page,context,browser,storageState})=>{
   const state={source:'Original test chapter\n\nA second paragraph.'};await backend(context,state);await signin(page);
   await page.locator('#new-project').click();await page.locator('#new-title').fill('Cloud book');await page.locator('#new-file').setInputFiles({name:'cloud.txt',mimeType:'text/plain',buffer:Buffer.from(state.source)});await page.locator('#create-submit').click();
   const editor=page.frameLocator('#editor');await expect(editor.locator('#src-txt')).toContainText('Original test chapter');
@@ -72,7 +72,7 @@ test('cloud saves original, translation, glossary and position across a fresh br
   await editor.locator('#host-tools').click();await editor.locator('#host-mtl-project').click();
   await expect(editor.locator('#btn-tl')).toBeHidden();
   await expect(editor.locator('#tl-out')).toHaveText('A saved cloud translation.');
-  const other=await browser.newContext({baseURL:'http://127.0.0.1:4174',reducedMotion:'reduce'});await backend(other,state);
+  const other=await browser.newContext({baseURL:'http://127.0.0.1:4174',reducedMotion:'reduce',storageState});await backend(other,state);
   try{
     const second=await other.newPage();await second.goto('http://127.0.0.1:4174/');await signin(second);
     await second.locator('.project-card').first().click();

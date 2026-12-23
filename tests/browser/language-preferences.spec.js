@@ -37,8 +37,8 @@ test('chapter progress reflects saved translation and clicking it stays in the l
   await page.locator('#view-grid').click();const bar=page.getByRole('progressbar');await expect(bar).toHaveAttribute('aria-label','50% translated');expect(await bar.evaluate(node=>node.value)).toBe(50);
   await bar.click();await expect(page.locator('#library')).toBeVisible();await expect(page.locator('#editor')).toBeHidden();
 });
-test('hero community links use accessible icons and do not appear twice in the hero',async({browser,baseURL})=>{
-  const context=await browser.newContext({baseURL});const page=await context.newPage();
+test('hero community links use accessible icons and do not appear twice in the hero',async({browser,baseURL,storageState})=>{
+  const context=await browser.newContext({baseURL,storageState});const page=await context.newPage();
   try{
   await page.goto('/');
   const social=page.getByRole('navigation',{name:'Community links'});await expect(social.locator('a')).toHaveCount(3);
